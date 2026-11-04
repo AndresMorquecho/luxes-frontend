@@ -1,3 +1,5 @@
+import { puedeIniciarAlmuerzo } from './almuerzoPolicy.js';
+
 export const groupAsistencias = (asistencias, desde, hasta, busqueda) => {
   const filtered = asistencias.filter(a => {
     const d = new Date(a.fechaHora).toISOString().split('T')[0];
@@ -111,7 +113,7 @@ function yaEstaEnHorasExtras(horaSalidaConfig) {
   return totalAhora >= totalSalida + 30;
 }
 
-export function getOpcionesMarcacion(marks = [], tipoContrato = 'Tiempo Completo', horaSalidaConfig = null) {
+export function getOpcionesMarcacion(marks = [], tipoContrato = 'Tiempo Completo', horaSalidaConfig = null, horaActual = new Date()) {
   const tipos = new Set(marks.map((m) => m.tipo));
   if (tipos.has('PERMISO') || tipos.has('FIN_HORAS_EXTRA') || tipos.has('SALIDA_PERMISO')) return [];
 
@@ -132,7 +134,7 @@ export function getOpcionesMarcacion(marks = [], tipoContrato = 'Tiempo Completo
 
   if (!tipos.has('SALIDA')) {
     if (!tipos.has('INICIO_ALMUERZO')) {
-      const resultado = [TIPOS_SELECCIONABLES[1]]; // Salida almuerzo siempre
+      const resultado = puedeIniciarAlmuerzo(horaActual) ? [TIPOS_SELECCIONABLES[1]] : [];
       if (yaEsHoraDeSalida(horaSalidaConfig)) resultado.push(TIPOS_SELECCIONABLES[3]); // Salida
       if (enHorasExtras) resultado.push(TIPOS_SELECCIONABLES[4]); // Fin horas extras
       if (permisoDisponible) resultado.push(TIPOS_SELECCIONABLES[5]); // Salida con permiso

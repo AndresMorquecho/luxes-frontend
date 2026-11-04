@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { getAsistencias, registrarAsistencia, getTodayMarcaciones, getProximaMarcacion, registrarPermiso, eliminarPermiso, getHorarioDelDia, getHorarioConfig, saveHorarioConfig, adminEditarONuevaMarcacion, eliminarMarcacion } from '../../application/asistenciaService';
 import { getOpcionesMarcacion, puedeRegistrarMarcacion } from '../../helpers/asistenciaHelpers';
+import { getRegresoAlmuerzoLabel, VENTANA_ALMUERZO_LABEL } from '../../helpers/almuerzoPolicy';
 import { MarcacionPickerModal } from '../components/MarcacionPickerModal';
 import { getHorarioEsperado, getHorarioLabel, getEstadoAlmuerzo, normalizeHorariosConfig, DEFAULT_HORARIOS_CONFIG, getTodayEcuadorStr, parseTimeSlot, isSabado } from '../../helpers/horarioLaboral';
 import { HorarioDelDiaBanner, HorarioEditModal } from '../components/HorarioDelDiaBanner';
@@ -519,21 +520,6 @@ const KioskView = () => {
     }
   };
 
-  const getExpectedReturnTime = (fechaHoraStr) => {
-    if (!horarioHoy?.diaConfig?.inicioAlmuerzo || !horarioHoy?.diaConfig?.finAlmuerzo) {
-      const d = new Date(fechaHoraStr);
-      d.setHours(d.getHours() + 1);
-      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    }
-    const [ish, ism] = horarioHoy.diaConfig.inicioAlmuerzo.split(':').map(Number);
-    const [fsh, fsm] = horarioHoy.diaConfig.finAlmuerzo.split(':').map(Number);
-    const durationMinutes = (fsh * 60 + fsm) - (ish * 60 + ism);
-
-    const d = new Date(fechaHoraStr);
-    d.setMinutes(d.getMinutes() + durationMinutes);
-    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  };
-
   const toastDetails = lastScan ? getMarcacionToastDetails(lastScan.tipo) : null;
 
   useEffect(() => {
@@ -630,14 +616,14 @@ const KioskView = () => {
                   )
                 },
                 {
-                  label: 'Almuerzo', key: 'INICIO_ALMUERZO', time: '13:00 - 14:00', icon: 'bg-amber-50 text-amber-600', svg: (
+                  label: 'Salida almuerzo', key: 'INICIO_ALMUERZO', time: VENTANA_ALMUERZO_LABEL, icon: 'bg-amber-50 text-amber-600', svg: (
                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />
                     </svg>
                   )
                 },
                 {
-                  label: 'Regreso almuerzo', key: 'FIN_ALMUERZO', time: '14:00', icon: 'bg-blue-50 text-blue-600', svg: (
+                  label: 'Regreso almuerzo', key: 'FIN_ALMUERZO', time: 'Máx. 1 hora después', icon: 'bg-blue-50 text-blue-600', svg: (
                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />
                     </svg>
@@ -652,8 +638,8 @@ const KioskView = () => {
                 }
               ].map((slot) => {
                 const valorEsperado = horarioHoy?.esperado?.[slot.key];
-                const timeText = slot.key === 'INICIO_ALMUERZO' && horarioHoy?.esperado?.INICIO_ALMUERZO && horarioHoy?.esperado?.FIN_ALMUERZO
-                  ? `${horarioHoy.esperado.INICIO_ALMUERZO.label} - ${horarioHoy.esperado.FIN_ALMUERZO.label}`
+                const timeText = slot.key === 'INICIO_ALMUERZO' || slot.key === 'FIN_ALMUERZO'
+                  ? slot.time
                   : valorEsperado?.label || slot.time;
 
                 return (
@@ -1037,7 +1023,7 @@ const KioskView = () => {
                 {lastScan.tipo === 'INICIO_ALMUERZO' && (
                   <div className="py-3 px-5 rounded-2xl bg-amber-50 border border-amber-100 text-center shadow-xs animate-bounce max-w-[280px]">
                     <p className="text-xs font-black text-amber-800">
-                      Debes regresar a las {getExpectedReturnTime(lastScan.fechaHora)}
+                      Debes regresar máximo a las {getRegresoAlmuerzoLabel(lastScan.fechaHora)}
                     </p>
                     <p className="text-[10px] text-amber-600 font-semibold mt-0.5">
                       Tu tiempo de almuerzo autorizado ha comenzado.
