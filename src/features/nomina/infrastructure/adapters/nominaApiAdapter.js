@@ -48,8 +48,8 @@ export class NominaApiAdapter extends NominaRepositoryPort {
    * Obtiene la lista de todos los colaboradores activos
    * @returns {Promise<Array<Empleado>>}
    */
-  async getEmployees() {
-    const response = await fetch(`${this.baseUrl}/empleados`, {
+  async getEmployees({ incluirBajas = false } = {}) {
+    const response = await fetch(`${this.baseUrl}/empleados${incluirBajas ? '?incluirBajas=true' : ''}`, {
       headers: getHeaders(),
     });
     if (!response.ok) throw new Error('Error al obtener colaboradores del servidor.');
@@ -364,9 +364,9 @@ export class NominaApiAdapter extends NominaRepositoryPort {
    * @param {number} month
    * @returns {Promise<Blob>}
    */
-  async exportToExcel(year, month) {
+  async exportToExcel(year, month, incluirBajas = false) {
     const response = await fetch(
-      `${this.baseUrl}/nomina/exportar?year=${year}&month=${month}`,
+      `${this.baseUrl}/nomina/exportar?year=${year}&month=${month}&incluirBajas=${incluirBajas}`,
       {
         headers: {
           ...getHeaders(),

@@ -226,7 +226,7 @@ const KioskView = () => {
   // Buscar el empleado asociado al usuario logueado
   useEffect(() => {
     let isMounted = true;
-    getEmpleados()
+    getEmpleados({ incluirBajas: true })
       .then((empleados) => {
         if (!isMounted || !empleados || !empleados.length) return;
         let found = null;
@@ -1202,7 +1202,7 @@ const AdminView = () => {
     try {
       const [data, emps] = await Promise.all([
         getAsistencias(fechaFiltro, fechaFiltro),
-        getEmpleados()
+        getEmpleados({ incluirBajas: true })
       ]);
       setAsistencias(data);
       setEmpleados(emps);
@@ -1348,7 +1348,7 @@ const AdminView = () => {
 
       const [allAsistencias, emps] = await Promise.all([
         getAsistencias(desde, hasta),
-        empleados.length > 0 ? Promise.resolve(empleados) : getEmpleados(),
+        empleados.length > 0 ? Promise.resolve(empleados) : getEmpleados({ incluirBajas: true }),
       ]);
 
       exportarAsistenciaMensualExcel({

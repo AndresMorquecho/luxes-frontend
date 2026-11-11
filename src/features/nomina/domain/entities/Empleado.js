@@ -9,6 +9,8 @@ export class Empleado {
    */
   constructor(data = {}) {
     this.id = data.id;
+    this.archivedAt = data.archivedAt ?? null;
+    this.fechaBaja = data.fechaBaja ?? null;
     this.nombre = data.nombre ?? '';
     this.sueldoDiario = Number(data.sueldoDiario) || 0;
     this.departamento = data.departamento ?? '';

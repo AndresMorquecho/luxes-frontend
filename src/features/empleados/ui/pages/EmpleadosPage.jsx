@@ -114,6 +114,7 @@ export const EmpleadosPage = () => {
   const [empleados, setEmpleados] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [showArchived, setShowArchived] = useState(false);
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(20);
 
@@ -125,7 +126,7 @@ export const EmpleadosPage = () => {
   const load = async () => {
     setLoading(true);
     try {
-      const data = await getEmpleados();
+      const data = await getEmpleados({ incluirBajas: true });
       setEmpleados(Array.isArray(data) ? data : []);
     } catch (e) {
       console.error(e);
@@ -187,6 +188,7 @@ export const EmpleadosPage = () => {
   const q = search.toLowerCase();
   const filteredAll = (Array.isArray(empleados) ? empleados : []).filter(e => {
     if (!e) return false;
+    if (showArchived ? !e.archivedAt : e.archivedAt) return false;
     const nombre = String(e.nombre || '').toLowerCase();
     const id = String(e.id || '').toLowerCase();
     const cedula = String(e.cedula || '');
@@ -219,18 +221,18 @@ export const EmpleadosPage = () => {
 
   const handleDelete = async (emp) => {
     const confirmed = await confirmDialog(
-      '¿Eliminar colaborador?',
-      `¿Eliminar permanentemente a ${emp.nombre}? Se borrarán sus documentos y registros de nómina/asistencia. El usuario del portal quedará desactivado pero se conservará su historial (órdenes, tareas, etc.).`,
-      { confirmLabel: 'Eliminar', cancelLabel: 'Cancelar', type: 'danger' }
+      '¿Dar de baja al colaborador?',
+      `Se dará de baja a ${emp.nombre} con fecha de hoy. Perderá el acceso y dejará de aparecer en nuevas operaciones. Se conservarán todos sus documentos, nóminas, asistencias y movimientos históricos.`,
+      { confirmLabel: 'Dar de baja', cancelLabel: 'Cancelar', type: 'warning' }
     );
     if (!confirmed) return;
     try {
       await deleteEmpleado(emp.id);
-      setEmpleados(prev => prev.filter(e => e.id !== emp.id));
+      await load();
       if (viewingEmpleado?.id === emp.id) {
         deferClose(() => setViewingEmpleado(null));
       }
-      toast.success(`${emp.nombre} eliminado correctamente`);
+      toast.success(`${emp.nombre}: baja registrada e historial conservado`);
     } catch (err) {
       toast.error(err.message || 'No se pudo eliminar el colaborador');
     }
@@ -351,6 +353,10 @@ export const EmpleadosPage = () => {
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-gray-100">
               <div className="flex items-center gap-3">
                 <h2 className="text-sm font-semibold text-gray-800">Lista de Colaboradores</h2>
+                <label className="flex items-center gap-2 text-xs text-slate-600">
+                  <input type="checkbox" checked={showArchived} onChange={e => { setShowArchived(e.target.checked); setPage(1); }} />
+                  Dados de baja
+                </label>
                 <span className="text-xs font-medium text-gray-400">{filteredAll.length} registros</span>
               </div>
               <div className="relative w-full sm:w-auto">
@@ -423,7 +429,7 @@ export const EmpleadosPage = () => {
                               </svg>
                             </button>
                             <button
-                              onClick={() => openEdit(emp)}
+                              disabled={Boolean(emp.archivedAt)} onClick={() => openEdit(emp)}
                               className="p-1.5 rounded-lg bg-blue-50 text-blue-500 border border-blue-100 hover:bg-blue-100 hover:text-blue-600 transition-colors"
                               title="Editar colaborador"
                             >
@@ -432,9 +438,9 @@ export const EmpleadosPage = () => {
                               </svg>
                             </button>
                             <button
-                              onClick={() => handleDelete(emp)}
+                              disabled={Boolean(emp.archivedAt)} onClick={() => handleDelete(emp)}
                               className="p-1.5 rounded-lg bg-rose-50 text-rose-500 border border-rose-100 hover:bg-rose-100 hover:text-rose-600 transition-colors"
-                              title="Eliminar colaborador"
+                              title="Dar de baja"
                             >
                               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                                 <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
@@ -508,16 +514,16 @@ export const EmpleadosPage = () => {
                       </button>
                       <button
                         type="button"
-                        onClick={() => openEdit(emp)}
+                        disabled={Boolean(emp.archivedAt)} onClick={() => openEdit(emp)}
                         className="flex-1 py-2 rounded-lg bg-blue-50 text-blue-600 border border-blue-100 text-[11px] font-bold"
                       >
                         Editar
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleDelete(emp)}
+                        disabled={Boolean(emp.archivedAt)} onClick={() => handleDelete(emp)}
                         className="px-3 py-2 rounded-lg bg-rose-50 text-rose-600 border border-rose-100"
-                        title="Eliminar"
+                        title="Dar de baja"
                       >
                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                           <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
@@ -644,6 +650,7 @@ export const EmpleadosPage = () => {
                     </div>
                     <h3 className="text-base font-bold text-slate-800 text-center mt-4 leading-tight">{viewingEmpleado.nombre}</h3>
                     <p className="text-xs font-semibold text-slate-400 mt-1">{viewingEmpleado.id}</p>
+                    {viewingEmpleado.archivedAt && <p className="mt-2 text-xs font-semibold text-amber-700">Baja: {viewingEmpleado.fechaBaja} · Historial conservado</p>}
 
                     {viewingEmpleado.departamento && (
                       <span

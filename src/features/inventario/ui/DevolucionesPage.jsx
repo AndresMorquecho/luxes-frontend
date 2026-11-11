@@ -122,7 +122,7 @@ export function DevolucionesPage() {
     const fetchPersonas = async () => {
       try {
         const { getEmpleados } = await import('../../empleados/application/empleadosService.js');
-        const emps = await getEmpleados();
+        const emps = await getEmpleados({ incluirBajas: true });
         if (Array.isArray(emps)) {
           const names = emps.map((e) => e.nombre).filter(Boolean);
           setPersonas([...new Set(names)].sort());

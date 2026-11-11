@@ -51,8 +51,8 @@ export const DOCUMENTO_TIPOS = [
   { id: 'otro', label: 'Otro documento', required: false },
 ];
 
-export const getEmpleados = async () => {
-  return parseResponse(await fetch('/api/empleados', { headers: getHeaders() }));
+export const getEmpleados = async ({ incluirBajas = false } = {}) => {
+  return parseResponse(await fetch(`/api/empleados${incluirBajas ? '?incluirBajas=true' : ''}`, { headers: getHeaders() }));
 };
 
 export const getEmpleadoById = async (id) => {

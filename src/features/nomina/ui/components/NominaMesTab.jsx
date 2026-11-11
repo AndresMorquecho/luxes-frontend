@@ -1,3 +1,4 @@
+import { visibleInPayroll } from '../../../../shared/utils/employeeArchive.js';
 import React, { useEffect, useMemo, useState, useContext, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ModalPortal, deferClose } from '../../../../shared/ui/components/ModalPortal.jsx';
@@ -2721,6 +2722,7 @@ export const NominaMesTab = () => {
   });
 
   const [employees, setEmployees] = useState([]);
+  const [includeArchived, setIncludeArchived] = useState(false);
   const [q1Raw, setQ1Raw] = useState([]);
   const [q2Raw, setQ2Raw] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -2780,7 +2782,7 @@ export const NominaMesTab = () => {
     setLoading(true);
     try {
       const [emps, p1, p2, pending] = await Promise.all([
-        adapter.getEmployees(),
+        adapter.getEmployees({ incluirBajas: true }),
         adapter.getPayrolls(fechas1.fechaInicio, fechas1.fechaFin),
         adapter.getPayrolls(fechas2.fechaInicio, fechas2.fechaFin),
         adapter.getPendingOvertime?.() ?? Promise.resolve([]),
@@ -2832,13 +2834,13 @@ export const NominaMesTab = () => {
     }).filter(Boolean),
   [employees, q2Raw]);
 
-  const q1Rows = employees.map(emp => ({
+  const q1Rows = employees.filter(emp => visibleInPayroll(emp, fechas1.fechaFin, includeArchived)).map(emp => ({
     emp,
     cp: q1Calculated.find(p => p.empleadoId === emp.id) || null,
     raw: q1Raw.find(p => p.empleadoId === emp.id) || null,
   }));
 
-  const q2Rows = employees.map(emp => ({
+  const q2Rows = employees.filter(emp => visibleInPayroll(emp, fechas2.fechaFin, includeArchived)).map(emp => ({
     emp,
     cp: q2Calculated.find(p => p.empleadoId === emp.id) || null,
     raw: q2Raw.find(p => p.empleadoId === emp.id) || null,
@@ -3183,7 +3185,7 @@ export const NominaMesTab = () => {
   const handleExportarExcel = async () => {
     try {
       toast.info('Generando reporte en Excel...');
-      const blob = await adapter.exportToExcel(year, month);
+      const blob = await adapter.exportToExcel(year, month, includeArchived);
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -3253,6 +3255,10 @@ export const NominaMesTab = () => {
           <p className="text-slate-500 text-xs mt-0.5">
             Nómina dividida en primera y segunda quincena. Los cambios se guardan automáticamente al instante.
           </p>
+          <label className="mt-2 flex items-center gap-2 text-xs text-slate-600">
+            <input type="checkbox" checked={includeArchived} onChange={e => setIncludeArchived(e.target.checked)} />
+            Incluir dados de baja: historial y pagos pendientes
+          </label>
         </div>
         
         <div className="flex flex-wrap items-center gap-3">

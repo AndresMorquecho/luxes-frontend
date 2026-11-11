@@ -48,7 +48,7 @@ export const HorasExtrasPage = () => {
     setLoading(true);
 
     try {
-      const emps = await adapter.getEmployees();
+      const emps = await adapter.getEmployees({ incluirBajas: true });
       if (seq !== loadSeqRef.current) return;
       setEmployees(Array.isArray(emps) ? emps : []);
     } catch (err) {

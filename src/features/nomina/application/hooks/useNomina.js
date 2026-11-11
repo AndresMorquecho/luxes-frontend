@@ -1,3 +1,4 @@
+import { visibleInPayroll } from '../../../../shared/utils/employeeArchive.js';
 // c:/Users/Morqu/OneDrive/Documentos/JAIMS/Luxes/luxes-frontend/src/features/nomina/application/hooks/useNomina.js
 
 import { useContext, useCallback, useMemo } from 'react';
@@ -65,7 +66,7 @@ export function useNomina() {
     dispatch({ type: NOMINA_ACTIONS.START_LOADING });
     try {
       // 1. Obtener empleados
-      const emps = await adapter.getEmployees();
+      const emps = await adapter.getEmployees({ incluirBajas: true });
       dispatch({ type: NOMINA_ACTIONS.SET_EMPLOYEES, payload: emps });
 
       // 2. Obtener nóminas del período
@@ -161,7 +162,10 @@ export function useNomina() {
 
   // 2. Calcular individualmente todas las nóminas activas
   const calculatedPayrolls = useMemo(() => {
-    return state.payrolls.map(nomina => {
+    return state.payrolls.filter(n => {
+      const emp = state.employees.find(e => e.id === n.empleadoId);
+      return emp && (n.empleadoId === state.selectedEmployeeId || visibleInPayroll(emp, fechasActuales.fechaFin));
+    }).map(nomina => {
       const emp = state.employees.find(e => e.id === nomina.empleadoId);
       if (!emp) return null;
 
@@ -179,7 +183,7 @@ export function useNomina() {
 
       return calcularNomina(emp, nominaConHE);
     }).filter(Boolean);
-  }, [state.payrolls, state.employees, overtimeSummary]);
+  }, [state.payrolls, state.employees, state.selectedEmployeeId, fechasActuales.fechaFin, overtimeSummary]);
 
   // 3. Obtener resumen financiero global del período
   const globalSummary = useMemo(() => {
@@ -204,7 +208,7 @@ export function useNomina() {
   }, [state.payrolls, state.selectedEmployeeId]);
 
   return {
-    employees: state.employees,
+    employees: state.employees.filter(e => !e.archivedAt),
     rawPayrolls: state.payrolls,
     overtime: state.overtime,
     loading: state.loading,

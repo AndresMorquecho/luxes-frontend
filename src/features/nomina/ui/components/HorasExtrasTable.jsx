@@ -1127,7 +1127,7 @@ export const HorasExtrasTable = ({
                   <div className="space-y-1 col-span-2 sm:col-span-1">
                     <label className="block text-xs sm:text-sm font-medium text-slate-700">Colaborador</label>
                     <ColaboradorSearchSelect
-                      employees={employees}
+                      employees={employees.filter(emp => !emp.archivedAt || matchEmpleadoId(emp.id, modalData.colaboradorId))}
                       value={modalData.colaboradorId}
                       onChange={(id) => setModalData((prev) => ({ ...prev, colaboradorId: id }))}
                       disabled={employees.length === 0}

@@ -319,7 +319,9 @@ export const VacacionesTab = () => {
   const hoy = new Date();
   const [añoFiltro, setAñoFiltro] = useState(hoy.getFullYear());
   const [mesFiltro, setMesFiltro] = useState(hoy.getMonth());
-  const [empleados, setEmpleados] = useState([]);
+  const [allEmployees, setEmpleados] = useState([]);
+  const [includeArchived, setIncludeArchived] = useState(false);
+  const empleados = allEmployees.filter(emp => !emp.archivedAt || includeArchived || añoFiltro < Number(emp.fechaBaja?.slice(0, 4)));
   const [vacaciones, setVacaciones] = useState([]);
   const [loading, setLoading] = useState(true);
   const { adapter } = useContext(NominaContext);
@@ -327,7 +329,7 @@ export const VacacionesTab = () => {
   useEffect(() => {
     const load = async () => {
       try {
-        const data = await getEmpleados();
+        const data = await getEmpleados({ incluirBajas: true });
         setEmpleados(data);
         if (adapter) {
           const vacs = await adapter.getVacations();
@@ -379,6 +381,7 @@ export const VacacionesTab = () => {
   };
 
   const handleToggleDia = async (empleadoId, year, month, dia) => {
+    if (allEmployees.find(e => e.id === empleadoId)?.archivedAt) { toast.error("La ficha dada de baja se conserva como historial"); return; }
     const fechaStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
     
     const vacEmp = vacaciones.find(
@@ -475,6 +478,7 @@ export const VacacionesTab = () => {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-bold text-slate-800">Vacaciones</h1>
+              <label className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={includeArchived} onChange={e => setIncludeArchived(e.target.checked)} /> Incluir dados de baja e historial</label>
               <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wide bg-blue-100 text-blue-700">
                 {MESES_NOMBRES[mesFiltro]} {añoFiltro}
               </span>
