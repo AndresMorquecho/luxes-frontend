@@ -57,7 +57,7 @@ export const RutinasManagerModal = ({ isOpen, onClose, onUpdated }) => {
     try {
       const [ruts, emps] = await Promise.all([
         getRutinas().catch(() => []),
-        getEmpleados().catch(() => []),
+        getEmpleados({ incluirBajas: true }).catch(() => []),
       ]);
       setRutinas(ruts || []);
       setEmpleados(emps || []);
@@ -148,7 +148,7 @@ export const RutinasManagerModal = ({ isOpen, onClose, onUpdated }) => {
 
   const copyDayTurnosToAll = (sourceDayId) => {
     const sourceKey = String(sourceDayId);
-    const sourceList = form.turnosPorDia[sourceKey] || [];
+    const sourceList = (form.turnosPorDia[sourceKey] || []).filter(id => empleados.some(emp => emp.id === id && !emp.archivedAt));
     if (sourceList.length === 0) {
       toast.error('Este día no tiene colaboradores asignados para copiar');
       return;
@@ -333,7 +333,7 @@ export const RutinasManagerModal = ({ isOpen, onClose, onUpdated }) => {
                     {WEEKDAYS.map((wd) => {
                       const dayKey = String(wd.id);
                       const assignedIds = form.turnosPorDia[dayKey] || [];
-                      const unassignedEmps = empleados.filter((emp) => !assignedIds.includes(emp.id));
+                      const unassignedEmps = empleados.filter((emp) => !emp.archivedAt && !assignedIds.includes(emp.id));
 
                       return (
                         <div

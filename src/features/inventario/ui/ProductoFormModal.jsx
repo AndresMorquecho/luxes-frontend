@@ -107,7 +107,7 @@ export function ProductoFormModal({ item, unidades = [], lockedCategory, onClose
 
   // Fetch employees on mount
   useEffect(() => {
-    getEmpleados().then(data => setEmpleados(data || [])).catch(() => {});
+    getEmpleados({ incluirBajas: true }).then(data => setEmpleados(data || [])).catch(() => {});
   }, []);
 
   // Auto-focus name field on mount
@@ -746,7 +746,7 @@ export function ProductoFormModal({ item, unidades = [], lockedCategory, onClose
                             onChange={e => set('aCargoId', e.target.value)}
                           >
                             <option value="">-- Seleccionar empleado --</option>
-                            {empleados.map(emp => (
+                            {empleados.filter(emp => !emp.archivedAt || emp.id === form.aCargoId).map(emp => (
                               <option key={emp.id} value={emp.id}>{emp.nombre}</option>
                             ))}
                           </select>

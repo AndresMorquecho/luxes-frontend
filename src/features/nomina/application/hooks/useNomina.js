@@ -209,6 +209,7 @@ export function useNomina() {
 
   return {
     employees: state.employees.filter(e => !e.archivedAt),
+    historicalEmployees: state.employees,
     rawPayrolls: state.payrolls,
     overtime: state.overtime,
     loading: state.loading,

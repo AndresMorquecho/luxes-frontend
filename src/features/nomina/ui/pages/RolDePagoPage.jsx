@@ -8,7 +8,7 @@ import { RolDePagoDoc } from '../components/RolDePagoDoc';
 export const RolDePagoPage = () => {
   const { empleadoId } = useParams();
   const navigate = useNavigate();
-  const { employees, calculatedPayrolls, activePeriod, loadData, setSelectedEmployee } = useNomina();
+  const { historicalEmployees: employees, calculatedPayrolls, activePeriod, loadData, setSelectedEmployee } = useNomina();
 
   const id = empleadoId;
 
