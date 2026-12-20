@@ -43,6 +43,7 @@ export class Nomina {
     egresos = {},
     abonos = [],
     estado = "PENDIENTE",
+    calculo = null,
   }) {
     this.empleadoId = empleadoId;
     this.fechaInicio = fechaInicio;
@@ -101,6 +102,7 @@ export class Nomina {
     }));
 
     this.estado = estado;
+    this.calculo = calculo;
   }
 
   /**

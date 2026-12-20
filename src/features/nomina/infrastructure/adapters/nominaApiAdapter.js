@@ -108,7 +108,7 @@ export class NominaApiAdapter extends NominaRepositoryPort {
     const response = await fetch(`${this.baseUrl}/nomina/nominas`, {
       method: 'POST',
       headers: getHeaders(),
-      body: JSON.stringify(nomina),
+      body: JSON.stringify({ ...nomina, calculo: undefined }),
     });
     if (!response.ok) {
       let msg = 'Error al guardar la nómina en el servidor.';

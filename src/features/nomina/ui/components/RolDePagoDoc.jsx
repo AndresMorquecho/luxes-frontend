@@ -96,7 +96,7 @@ export const RolDePagoDoc = ({ empleado, calculatedPayroll, activePeriod }) => {
             </div>
             <div className="flex">
               <span className="font-bold text-gray-700 w-24">Sueldo Diario:</span>
-              <span>{formatUSD(empleado.sueldoDiario)} / día</span>
+              <span>{formatUSD(calculatedPayroll.sueldoDiario)} / día</span>
             </div>
             <div className="flex">
               <span className="font-bold text-gray-700 w-24">Días Laborados:</span>
@@ -141,6 +141,12 @@ export const RolDePagoDoc = ({ empleado, calculatedPayroll, activePeriod }) => {
                     <span>{formatUSD(calculatedPayroll.ingresos.trabajosEnEmpresa)}</span>
                   </div>
                 )}
+                {calculatedPayroll.ingresos.otrosIngresos > 0 && (
+                  <div className="flex justify-between">
+                    <span>Otros ingresos</span>
+                    <span>{formatUSD(calculatedPayroll.ingresos.otrosIngresos)}</span>
+                  </div>
+                )}
                 {calculatedPayroll.ingresos.fondosReserva > 0 && (
                   <div className="flex justify-between">
                     <span>Fondos de Reserva:</span>
@@ -169,7 +175,7 @@ export const RolDePagoDoc = ({ empleado, calculatedPayroll, activePeriod }) => {
               <div className="p-3 space-y-2.5 flex-1">
                 {calculatedPayroll.iess > 0 && (
                   <div className="flex justify-between">
-                    <span>Aporte Personal IESS (9.45%):</span>
+                    <span>Aporte personal IESS</span>
                     <span>{formatUSD(calculatedPayroll.iess)}</span>
                   </div>
                 )}
@@ -191,10 +197,10 @@ export const RolDePagoDoc = ({ empleado, calculatedPayroll, activePeriod }) => {
                     <span>{formatUSD(calculatedPayroll.egresos.anticipos)}</span>
                   </div>
                 )}
-                {calculatedPayroll.valorPermisoHoras > 0 && (
+                {calculatedPayroll.totalBruto > calculatedPayroll.subtotalDias && (
                   <div className="flex justify-between">
                     <span>Dcto. Horas No Laboradas:</span>
-                    <span>{formatUSD(calculatedPayroll.valorPermisoHoras)}</span>
+                    <span>{formatUSD(calculatedPayroll.totalBruto - calculatedPayroll.subtotalDias)}</span>
                   </div>
                 )}
                 {calculatedPayroll.egresos.multas > 0 && (
@@ -227,7 +233,7 @@ export const RolDePagoDoc = ({ empleado, calculatedPayroll, activePeriod }) => {
                 <span className="text-red-800">
                   {formatUSD(
                     (calculatedPayroll.iess || 0) +
-                      (calculatedPayroll.valorPermisoHoras || 0) +
+                      (calculatedPayroll.totalBruto - calculatedPayroll.subtotalDias) +
                       calculatedPayroll.sumaEgresos
                   )}
                 </span>

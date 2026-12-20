@@ -169,6 +169,8 @@ export function useNomina() {
       const emp = state.employees.find(e => e.id === nomina.empleadoId);
       if (!emp) return null;
 
+      if (nomina.calculo) return nomina.calculo;
+
       // Obtener el total de horas extras acumulado para este empleado en el período actual
       const totalHE = overtimeSummary.porColaborador[emp.id]?.total || 0;
 

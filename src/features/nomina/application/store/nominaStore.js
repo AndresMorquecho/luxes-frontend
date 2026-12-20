@@ -9,7 +9,7 @@ export const initialNominaState = {
   activePeriod: {
     year: new Date().getFullYear(),
     month: new Date().getMonth() + 1,
-    type: 'mensual',
+    type: new Date().getDate() <= 15 ? '1ra_quincena' : '2da_quincena',
   },
   selectedEmployeeId: null, // Para ver Rol de Pago o Editar
 };

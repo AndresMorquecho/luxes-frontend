@@ -2129,7 +2129,7 @@ export function BalancesPage() {
                     <div className="mb-6">
                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Total devengado</span>
                       <h2 className="text-2xl font-black text-slate-800 mt-1">{fmt(devengadosTotal)}</h2>
-                      <span className="text-[9px] font-extrabold text-slate-400 block mt-0.5">100% del total</span>
+                      <p className="text-xs text-slate-600 mt-1">La nómina corresponde al neto de las quincenas del período.</p>
                     </div>
 
                     {/* Progress bars list */}
@@ -2190,7 +2190,7 @@ export function BalancesPage() {
                     <div className="mb-6">
                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Total desembolsado</span>
                       <h2 className="text-2xl font-black text-slate-800 mt-1">{fmt(egresosTotal)}</h2>
-                      <span className="text-[9px] font-extrabold text-slate-400 block mt-0.5">100% del total</span>
+                      <p className="text-xs text-slate-600 mt-1">Los pagos y anticipos se cuentan en la fecha en que salió el dinero.</p>
                     </div>
 
                     {/* Donut chart + legends list (Spaced out to match height of devengados card) */}
@@ -2225,7 +2225,7 @@ export function BalancesPage() {
                         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
                           <span className="text-[8px] text-slate-400 font-extrabold uppercase tracking-widest">Total</span>
                           <span className="text-base font-black text-slate-800 leading-none mt-0.5">
-                            ${Math.round(egresosTotal).toLocaleString()}
+                            {fmt(egresosTotal)}
                           </span>
                         </div>
                       </div>
@@ -2242,7 +2242,7 @@ export function BalancesPage() {
                               </div>
                               <div className="text-right flex items-center gap-3">
                                 <span className="font-extrabold text-slate-805">{pct}%</span>
-                                <span className="font-black text-slate-500 w-16 text-right">${Math.round(item.value).toLocaleString()}</span>
+                                <span className="font-black text-slate-600 min-w-20 text-right tabular-nums">{fmt(item.value)}</span>
                               </div>
                             </div>
                           );
@@ -2252,6 +2252,25 @@ export function BalancesPage() {
                   </div>
                 </div>
               </div>
+
+              {activeG.nomina?.abonadoRol != null && (
+                <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+                  <h3 className="font-bold text-slate-800">Conciliación de nómina</h3>
+                  <div className="grid gap-4 sm:grid-cols-2 text-sm text-slate-600">
+                    <div>
+                      <h4 className="font-semibold text-slate-900">Roles del período</h4>
+                      <p>De {fmt(gTypes['Nómina'])} netos se abonaron <strong>{fmt(activeG.nomina.abonadoRol)}</strong>.
+                        {' '}{fmt(activeG.nomina.abonadoFueraPeriodo)} se pagaron fuera del período.</p>
+                      <p>Pendiente por rol {fmt(activeG.nomina.pendiente)} · Excedentes {fmt(activeG.nomina.excedente)}</p>
+                    </div>
+                    <div>
+                      <h4 className="font-semibold text-slate-900">Caja del período</h4>
+                      <p>Salieron <strong>{fmt(eTypes['Nómina y Anticipos'])}</strong> en total.
+                        {' '}Los pagos de cualquier rol suman {fmt(activeG.nomina.pagosPeriodo)} y los anticipos {fmt(activeG.nomina.anticipos)}.</p>
+                    </div>
+                  </div>
+                </section>
+              )}
 
               {/* BOTTOM ROW */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
@@ -2296,7 +2315,7 @@ export function BalancesPage() {
                 <div className="bg-white p-6 rounded-3xl border border-slate-150 shadow-sm space-y-6 hover:shadow-md transition-all flex flex-col justify-between h-full">
                   <div>
                     <div className="mb-6">
-                      <h3 className="text-lg font-black text-slate-850 uppercase tracking-wider leading-tight">Nómina Liquidada por Empleado</h3>
+                      <h3 className="text-lg font-black text-slate-850 uppercase tracking-wider leading-tight">Nómina neta por empleado</h3>
                       <div className="flex items-center gap-2 mt-1">
                         <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200/60 text-slate-500 uppercase tracking-wider">
                           {MONTH_FULL_NAMES[selectedHeaderMonth]} {desde.split('-')[0]}
@@ -2324,7 +2343,7 @@ export function BalancesPage() {
 
                   {/* IESS pill bottom banner */}
                   <div className="mt-6 p-4 bg-blue-50/50 border border-blue-100/50 rounded-2xl flex items-center justify-between text-xs">
-                    <span className="font-extrabold text-blue-600 uppercase tracking-wide">Aportes acumulados IESS (Seguro Social):</span>
+                    <span className="font-extrabold text-blue-600 uppercase tracking-wide">IESS personal ya descontado del neto</span>
                     <span className="font-black text-blue-900 bg-white border border-blue-200/60 px-4 py-1.5 rounded-xl shadow-sm text-sm">{fmt(iessTotal)}</span>
                   </div>
                 </div>

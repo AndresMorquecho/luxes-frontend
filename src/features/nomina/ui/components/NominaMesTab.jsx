@@ -9,12 +9,6 @@ import { obtenerFechasPeriodo } from '../../application/hooks/useNomina';
 import { toast } from '../../../../shared/ui/components/Toast';
 import { confirmDialog } from '../../../../shared/ui/components/ConfirmModal';
 import { getMetodosPago } from '../../../gastos/application/gastosService';
-import {
-  sueldoDiarioEnQuincena,
-  calcSueldoBrutoQuincena,
-  sueldoQuincenaBase,
-} from '../../../../shared/utils/sueldoHelpers.js';
-import { calcularMultaAtraso, DEFAULT_HORARIOS_CONFIG } from '../../../asistencia/helpers/horarioLaboral.js';
 
 const MESES = [
   'Enero','Febrero','Marzo','Abril','Mayo','Junio',
@@ -25,6 +19,7 @@ const formatUSD = (val) =>
   new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' }).format(val ?? 0);
 
 const ESTADO_BADGE = {
+  REVISAR:       { label: 'Revisar', cls: 'bg-orange-50 text-orange-800 border-orange-300' },
   PENDIENTE:     { label: 'Pendiente',   cls: 'bg-slate-100 text-slate-600 border-slate-200' },
   ABONO_PARCIAL: { label: 'Abono Parcial', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
   PAGADO:        { label: 'Pagado',      cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
@@ -385,6 +380,14 @@ const PayModal = ({ emp, monto, maxMonto, restante, quincenaLabel, isCross, nomi
               <p className="text-slate-500 text-[10px] mt-1.5 font-bold tracking-wide leading-none">
                 {quincenaLabel} — {emp.nombre}
               </p>
+              {nomina?.calculo?.estadoPago === 'REVISAR' && (
+                <p className="text-xs text-amber-800 font-semibold mt-2">
+                  {nomina.calculo.excedente > 0
+                    ? 'Abonos por encima del neto en ' + formatUSD(nomina.calculo.excedente)
+                    : 'Marcado como pagado con diferencia de ' + formatUSD(nomina.calculo.pendiente)}
+                  . Verifica los comprobantes antes de registrar otro pago.
+                </p>
+              )}
             </div>
 
             {/* Pill tabs inside header */}
@@ -1027,13 +1030,8 @@ const DetallePermisosModal = ({
   onClose,
   onUpdate,
 }) => {
-  const empleadoId = emp?.id;
   const empleadoNombre = emp?.nombre;
-  const sueldoDiarioVal = parseFloat(emp?.sueldoDiario) || 0;
-  const hourlyRate = sueldoDiarioVal / 8;
-
-  const [records, setRecords] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [records, setRecords] = useState(() => raw?.egresos?.permisosDetalle ?? []);
 
   const [fecha, setFecha] = useState(() => fechaInicio ? fechaInicio.slice(0, 10) : '');
   const [tipo, setTipo] = useState('PERMISO_PERSONAL');
@@ -1041,180 +1039,10 @@ const DetallePermisosModal = ({
   const [motivo, setMotivo] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  // Leer únicamente los permisos del rol. Las marcaciones QR se registran en asistencia.
   useEffect(() => {
-    const initRecords = async () => {
-      setLoading(true);
-      try {
-        const desdeStr = fechaInicio ? fechaInicio.slice(0, 10) : '';
-        const hastaStr = fechaFin ? fechaFin.slice(0, 10) : '';
-        if (desdeStr && hastaStr) {
-          const token = localStorage.getItem('token');
-
-          // Load horario config to get toleranciaMinutos and day-specific schedules
-          let horariosConfig = DEFAULT_HORARIOS_CONFIG;
-          try {
-            const cfgRes = await fetch('/api/asistencias/horario-config', {
-              headers: { Authorization: token ? `Bearer ${token}` : '' }
-            });
-            const cfgJson = await cfgRes.json();
-            if (cfgJson.success && cfgJson.data) horariosConfig = cfgJson.data;
-          } catch {
-            // fallback to defaults silently
-          }
-          const toleranciaMinutos = Number(horariosConfig.toleranciaMinutos ?? DEFAULT_HORARIOS_CONFIG.toleranciaMinutos);
-
-          /**
-           * Resolves the expected entry time (in minutes since midnight) for a given date.
-           * Returns null for Sunday (day 0).
-           */
-          const getExpectedEntradaMins = (fechaHoraStr) => {
-            const date = new Date(fechaHoraStr);
-            const day = date.getDay();
-            if (day === 0) return null; // Sunday — skip
-            const diaConfig = day === 6 ? horariosConfig.sabado : horariosConfig.semana;
-            if (!diaConfig?.entrada) return null;
-            const [eh, em] = diaConfig.entrada.split(':').map(Number);
-            return eh * 60 + em;
-          };
-
-          /**
-           * Calculates the fine in $ for a late entry (ENTRADA).
-           * Returns null if there is no lateness or it is Sunday.
-           */
-          const calcMultaEntrada = (asistencia) => {
-            const expectedMins = getExpectedEntradaMins(asistencia.fechaHora);
-            if (expectedMins === null) return null;
-            const date = new Date(asistencia.fechaHora);
-            const realMins = date.getHours() * 60 + date.getMinutes();
-            // Desestimar entradas fuera del rango 07:00 a 14:00
-            if (realMins < 7 * 60 || realMins > 14 * 60) return null;
-            const atrasoMins = realMins - expectedMins;
-            if (atrasoMins <= 0) return null;
-            const multa = calcularMultaAtraso(atrasoMins, toleranciaMinutos);
-            if (multa <= 0) return null;
-            return { multa, atrasoMins };
-          };
-
-          /**
-           * Calculates the fine in $ for a late return from lunch (FIN_ALMUERZO).
-           * The expected return is INICIO_ALMUERZO timestamp + 60 minutes.
-           * Returns null if no lateness or data is missing.
-           */
-          const calcMultaRegAlmuerzo = (finAlmuerzo, inicioAlmuerzo) => {
-            if (!inicioAlmuerzo) return null;
-            const expectedReturn = new Date(inicioAlmuerzo.fechaHora).getTime() + 60 * 60 * 1000;
-            const realReturn = new Date(finAlmuerzo.fechaHora).getTime();
-            const atrasoMins = Math.floor((realReturn - expectedReturn) / 60000);
-            if (atrasoMins <= 0) return null;
-            const multa = calcularMultaAtraso(atrasoMins, toleranciaMinutos);
-            if (multa <= 0) return null;
-            return { multa, atrasoMins };
-          };
-
-          const res = await fetch(`/api/asistencias?desde=${desdeStr}&hasta=${hastaStr}`, {
-            headers: { Authorization: token ? `Bearer ${token}` : '' }
-          });
-          const json = await res.json();
-
-          if (json.success && Array.isArray(json.data)) {
-            const empAsistencias = json.data.filter(a => a.empleadoId === empleadoId);
-
-            // Group by date in Ecuador local time (UTC-5) to pair INICIO_ALMUERZO with FIN_ALMUERZO
-            const byDate = {};
-            for (const a of empAsistencias) {
-              const ecDate = new Date(new Date(a.fechaHora).getTime() - 5 * 3600000);
-              const d = ecDate.toISOString().slice(0, 10);
-              if (!byDate[d]) byDate[d] = {};
-              byDate[d][a.tipo] = a;
-            }
-
-            const qrAtrasos = [];
-
-            for (const [dateStr, marcaciones] of Object.entries(byDate)) {
-              // 1. ENTRADA late fine
-              if (marcaciones.ENTRADA) {
-                const r = calcMultaEntrada(marcaciones.ENTRADA);
-                if (r) {
-                  const locTime = new Date(marcaciones.ENTRADA.fechaHora)
-                    .toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit', hour12: false });
-                  qrAtrasos.push({
-                    id: `qr-ent-${marcaciones.ENTRADA.id}`,
-                    fecha: dateStr,
-                    horaMarcacion: locTime,
-                    // Store multa in `horas` field (semantically: multa en $)
-                    // calcularNomina.js will treat permisoHoras as $ directly after the fix below
-                    horas: r.multa,
-                    multaDolares: r.multa,
-                    atrasoMinutos: r.atrasoMins,
-                    motivo: `Atraso entrada QR ${locTime} (+${r.atrasoMins} min)`,
-                    tipo: 'ATRASO_QR',
-                  });
-                }
-              }
-
-              // 2. REGRESO ALMUERZO late fine
-              if (marcaciones.FIN_ALMUERZO && marcaciones.INICIO_ALMUERZO) {
-                const r = calcMultaRegAlmuerzo(marcaciones.FIN_ALMUERZO, marcaciones.INICIO_ALMUERZO);
-                if (r) {
-                  const locTime = new Date(marcaciones.FIN_ALMUERZO.fechaHora)
-                    .toLocaleTimeString('es-EC', { hour: '2-digit', minute: '2-digit', hour12: false });
-                  qrAtrasos.push({
-                    id: `qr-alm-${marcaciones.FIN_ALMUERZO.id}`,
-                    fecha: dateStr,
-                    horaMarcacion: locTime,
-                    horas: r.multa,
-                    multaDolares: r.multa,
-                    atrasoMinutos: r.atrasoMins,
-                    motivo: `Atraso reg. almuerzo QR ${locTime} (+${r.atrasoMins} min)`,
-                    tipo: 'ATRASO_QR_ALMUERZO',
-                  });
-                }
-              }
-            }
-
-            const existingList = (raw?.egresos?.permisosDetalle && Array.isArray(raw.egresos.permisosDetalle))
-              ? raw.egresos.permisosDetalle
-              : [];
-
-            // Add any QR atrasos not already saved.
-            // Match by exact ID OR by fecha+tipo to avoid duplicates when
-            // AsistenciaService uses 'qr-atraso-TIMESTAMP' and the modal generates 'qr-ent-ASISTENCIA_ID'.
-            const existingIds = new Set(existingList.map(ex => ex.id));
-            const existingFechaTipo = new Set(existingList.map(ex => `${ex.fecha}|${ex.tipo}`));
-            const missingAtrasos = qrAtrasos.filter(qr =>
-              !existingIds.has(qr.id) && !existingFechaTipo.has(`${qr.fecha}|${qr.tipo}`)
-            );
-
-            if (missingAtrasos.length > 0) {
-              const newList = [...existingList, ...missingAtrasos];
-              // permisoHoras now accumulates multa $ values directly
-              const totalMultas = newList.reduce((s, r) => s + (r.multaDolares ?? r.horas ?? 0), 0);
-              const updated = {
-                ...raw,
-                permisoHoras: totalMultas,
-                egresos: {
-                  ...raw.egresos,
-                  permisosDetalle: newList
-                }
-              };
-              const saved = await adapter.savePayroll(updated);
-              setRecords(saved.egresos?.permisosDetalle || newList);
-              if (onUpdate) await onUpdate();
-            } else {
-              setRecords(existingList);
-              // Refresh table even when no new entries — backend may have stale dctoHorasNoLaboradas
-              if (onUpdate) onUpdate();
-            }
-          }
-        }
-      } catch (err) {
-        console.error('Error loading QR asistencias:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    initRecords();
-  }, [empleadoId, fechaInicio, fechaFin, raw, adapter, onUpdate]);
+    setRecords(raw?.egresos?.permisosDetalle ?? []);
+  }, [raw]);
 
   const handleAdd = async (e) => {
     e.preventDefault();
@@ -1335,7 +1163,9 @@ const DetallePermisosModal = ({
     return Math.floor(hours) * 2.50 + ((hours % 1) >= 0.499 ? 1.50 : 0);
   };
 
-  const totalPermisosManualValor = calcularDescuentoManual(totalPermisosManualHoras);
+  const totalPermisosManualValor = visibleRecords
+    .filter(r => r.tipo !== 'ATRASO_QR' && r.tipo !== 'ATRASO_QR_ALMUERZO')
+    .reduce((total, r) => total + calcularDescuentoManual(r.horas), 0);
 
   const totalDescuentoValor = totalAtrasosQR + totalPermisosManualValor;
 
@@ -1462,9 +1292,7 @@ const DetallePermisosModal = ({
           <div className="flex-1 flex flex-col min-h-0 space-y-2">
             <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest shrink-0">Registros Existentes</h4>
             <div className="flex-1 border border-slate-200 rounded-xl overflow-y-auto bg-slate-50/50 min-h-0">
-              {loading ? (
-                <div className="p-3 text-center text-xs text-slate-500 font-semibold">Cargando registros...</div>
-              ) : visibleRecords.length === 0 ? (
+              {visibleRecords.length === 0 ? (
                 <div className="p-5 text-center text-xs text-slate-400 font-medium italic">No hay registros de permisos ni atrasos para este período.</div>
               ) : (
                 <table className="min-w-full text-xs divide-y divide-slate-200 table-fixed border-collapse">
@@ -2095,18 +1923,6 @@ const DetalleIngresosModal = ({
   );
 };
 
-const CellInput = ({ value, onChange, disabled = false, placeholder = "0" }) => (
-  <input
-    type="number"
-    step="0.01"
-    value={value == null || value === 0 ? '' : value}
-    onChange={e => onChange(parseFloat(e.target.value) || 0)}
-    disabled={disabled}
-    placeholder={placeholder}
-    className="w-[65px] text-center bg-transparent border border-transparent hover:border-slate-350 focus:bg-white focus:border-blue-500 focus:ring-1 focus:ring-blue-600 rounded py-1 px-1 text-xs font-semibold text-slate-800 transition-all outline-none disabled:opacity-50 disabled:cursor-not-allowed"
-  />
-);
-
 const computeSubtotal = (emp, cp, includeIess = true) => {
   if (!cp) return 0;
   return cp.netoRecibir ?? 0;
@@ -2143,13 +1959,6 @@ const sumPendingHEInRange = (pendingList, fechaInicio, fechaFin) => {
   return map;
 };
 
-const resolveTotalBruto = (emp, cp, raw) => {
-  if (cp?.totalBruto > 0) return cp.totalBruto;
-  const diasLab = raw?.diasLaborables ?? cp?.diasLaborables ?? 15;
-  const diasT = cp?.diasLaborados ?? raw?.diasLaborados ?? 0;
-  return calcSueldoBrutoQuincena(emp.sueldoDiario, diasT, diasLab);
-};
-
 const QuincenaTable = ({
   label,
   quincenaNum,
@@ -2160,7 +1969,6 @@ const QuincenaTable = ({
   fechaFin,
   onPagar,
   onPagarCross,
-  onCellChange,
   onOpenEgresos,
   onOpenIngresos,
   onOpenPermisos,
@@ -2295,7 +2103,7 @@ const QuincenaTable = ({
 
           <tbody className="divide-y divide-slate-100">
             {rows.map(({ emp, cp, raw }, idx) => {
-              const hasContract = emp.tieneContrato !== false;
+              const hasContract = cp?.tieneContrato ?? (emp.tieneContrato !== false);
               const contractBadge = hasContract
                 ? "bg-blue-50 text-blue-700 border-blue-100"
                 : "bg-amber-50 text-amber-700 border-amber-100";
@@ -2389,14 +2197,8 @@ const QuincenaTable = ({
                     {dec3 > 0 ? formatUSD(dec3) : '—'}
                   </td>
 
-                  {/* IESS (Editable) */}
-                  <td className="border border-slate-200 text-center px-1 py-1 bg-red-50/5">
-                    <CellInput 
-                      value={raw?.egresos?.iess ?? ''} 
-                      onChange={val => onCellChange(emp.id, 'egresos.iess', val)} 
-                      placeholder={String(iessVal)} 
-                      disabled={!hasContract}
-                    />
+                  <td className="border border-slate-200 text-center px-2 py-2 text-xs font-semibold">
+                    {iessVal ? formatUSD(iessVal) : '—'}
                   </td>
 
                   {/* Subtotal */}
@@ -2474,7 +2276,7 @@ const QuincenaTable = ({
                       ) : (
                         <button onClick={() => onPagar(emp, cp, netoRecibir, pendientePago, quincenaNum)}
                           className="w-full py-1 rounded-lg bg-slate-800 text-white font-bold text-[9px] uppercase tracking-wider hover:bg-slate-700 shadow-xs transition-all cursor-pointer border-0">
-                          {ep === 'ABONO_PARCIAL' ? 'Abonar' : 'Pagar'}
+                          {ep === 'REVISAR' ? 'Ver historial' : ep === 'ABONO_PARCIAL' ? 'Abonar' : 'Pagar'}
                         </button>
                       )}
                     </div>
@@ -2516,7 +2318,7 @@ const QuincenaTable = ({
       {/* Móvil: una card por colaborador */}
       <div className="md:hidden border-t border-slate-200 p-3 space-y-3 max-h-[70vh] overflow-y-auto bg-slate-50/40">
         {rows.map(({ emp, cp, raw }, idx) => {
-          const hasContract = emp.tieneContrato !== false;
+          const hasContract = cp?.tieneContrato ?? (emp.tieneContrato !== false);
           
           const sueldo = cp?.sueldoDiario ?? 0;
           const diasLab = cp?.diasLaborables ?? 15;
@@ -2599,13 +2401,8 @@ const QuincenaTable = ({
                   <span className="font-bold text-slate-800">{dec3 > 0 ? formatUSD(dec3) : '—'}</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 font-semibold block">IESS Override</span>
-                  <CellInput 
-                    value={raw?.egresos?.iess ?? ''} 
-                    onChange={val => onCellChange(emp.id, 'egresos.iess', val)} 
-                    placeholder={String(iessVal)} 
-                    disabled={!hasContract}
-                  />
+                  <span className="text-slate-400 font-semibold block">IESS</span>
+                  <span className="font-bold text-slate-800">{iessVal ? formatUSD(iessVal) : '—'}</span>
                 </div>
                 <div>
                   <span className="text-slate-400 font-semibold block">Subtotal</span>
@@ -2664,7 +2461,7 @@ const QuincenaTable = ({
                       : 'bg-slate-800 text-white hover:bg-slate-700'
                   }`}
                 >
-                  {ep === 'PAGADO' ? '✓ Liquidada' : ep === 'ABONO_PARCIAL' ? 'Abonar' : 'Pagar'}
+                  {ep === 'PAGADO' ? '✓ Liquidada' : ep === 'REVISAR' ? 'Ver historial' : ep === 'ABONO_PARCIAL' ? 'Abonar' : 'Pagar'}
                 </button>
               </div>
             </div>
@@ -2723,6 +2520,9 @@ export const NominaMesTab = () => {
 
   const [employees, setEmployees] = useState([]);
   const [includeArchived, setIncludeArchived] = useState(false);
+  const requestVersion = React.useRef(0);
+  const [loadedMonth, setLoadedMonth] = useState(null);
+  const [loadError, setLoadError] = useState(false);
   const [q1Raw, setQ1Raw] = useState([]);
   const [q2Raw, setQ2Raw] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -2779,7 +2579,9 @@ export const NominaMesTab = () => {
 
   const loadAll = useCallback(async () => {
     if (!adapter) return;
+    const version = ++requestVersion.current;
     setLoading(true);
+    setLoadError(false);
     try {
       const [emps, p1, p2, pending] = await Promise.all([
         adapter.getEmployees({ incluirBajas: true }),
@@ -2787,34 +2589,19 @@ export const NominaMesTab = () => {
         adapter.getPayrolls(fechas2.fechaInicio, fechas2.fechaFin),
         adapter.getPendingOvertime?.() ?? Promise.resolve([]),
       ]);
+      if (version !== requestVersion.current) return;
+      setLoadedMonth(fechas1.fechaInicio);
       setEmployees(emps);
 
-      // Normaliza permisoHoras desde permisosDetalle para garantizar que
-      // calcularNomina siempre tenga el valor correcto en la primera carga,
-      // independientemente de si el campo en DB estaba desactualizado.
-      const normalizeRaw = (raw) => raw.map(r => {
-        const egresosObj = typeof r.egresos === 'string'
-          ? (() => { try { return JSON.parse(r.egresos); } catch { return {}; } })()
-          : (r.egresos || {});
-        const detalle = egresosObj?.permisosDetalle;
-        if (!Array.isArray(detalle) || detalle.length === 0) return { ...r, egresos: egresosObj };
-        const total = detalle
-          .filter(d => !d.eliminado)
-          .reduce((s, d) => {
-            if (d.multaDolares !== undefined) return s + Number(d.multaDolares);
-            const h = Number(d.horas || 0);
-            return s + Math.floor(h) * 2.50 + ((h % 1) >= 0.499 ? 1.50 : 0);
-          }, 0);
-        return { ...r, permisoHoras: total, egresos: egresosObj };
-      });
-
-      setQ1Raw(normalizeRaw(p1));
-      setQ2Raw(normalizeRaw(p2));
+      setQ1Raw(p1);
+      setQ2Raw(p2);
       setPendingOvertime(Array.isArray(pending) ? pending : []);
     } catch (err) {
+      if (version !== requestVersion.current) return;
+      setLoadError(true);
       console.error(err);
     } finally {
-      setLoading(false);
+      if (version === requestVersion.current) setLoading(false);
     }
   }, [adapter, fechas1, fechas2]);
 
@@ -2823,28 +2610,25 @@ export const NominaMesTab = () => {
   const q1Calculated = useMemo(() =>
     employees.map(emp => {
       const n = q1Raw.find(p => p.empleadoId === emp.id);
-      return n ? calcularNomina(emp, n) : null;
+      return n ? (n.calculo ?? calcularNomina(emp, n)) : null;
     }).filter(Boolean),
   [employees, q1Raw]);
 
   const q2Calculated = useMemo(() =>
     employees.map(emp => {
       const n = q2Raw.find(p => p.empleadoId === emp.id);
-      return n ? calcularNomina(emp, n) : null;
+      return n ? (n.calculo ?? calcularNomina(emp, n)) : null;
     }).filter(Boolean),
   [employees, q2Raw]);
 
-  const q1Rows = employees.filter(emp => visibleInPayroll(emp, fechas1.fechaFin, includeArchived)).map(emp => ({
-    emp,
-    cp: q1Calculated.find(p => p.empleadoId === emp.id) || null,
-    raw: q1Raw.find(p => p.empleadoId === emp.id) || null,
-  }));
-
-  const q2Rows = employees.filter(emp => visibleInPayroll(emp, fechas2.fechaFin, includeArchived)).map(emp => ({
-    emp,
-    cp: q2Calculated.find(p => p.empleadoId === emp.id) || null,
-    raw: q2Raw.find(p => p.empleadoId === emp.id) || null,
-  }));
+  const rowsFor = (raw, calculated) => employees.map(emp => ({
+    emp, cp: calculated.find(p => p.empleadoId === emp.id), raw: raw.find(p => p.empleadoId === emp.id),
+  })).filter(row => row.cp && row.raw);
+  // Los importes históricos permanecen en el total aunque se oculte al colaborador dado de baja.
+  const rolesQ1 = rowsFor(q1Raw, q1Calculated);
+  const rolesQ2 = rowsFor(q2Raw, q2Calculated);
+  const q1Rows = rolesQ1.filter(({ emp }) => visibleInPayroll(emp, fechas1.fechaFin, includeArchived));
+  const q2Rows = rolesQ2.filter(({ emp }) => visibleInPayroll(emp, fechas2.fechaFin, includeArchived));
 
   const crossPendientes = useMemo(() => {
     const map = {};
@@ -2876,36 +2660,6 @@ export const NominaMesTab = () => {
     else setMonth(m => m + 1);
   };
 
-  const handleCellChange = async (empId, fieldPath, value) => {
-    const isQ1 = activeTab === 'q1';
-    const rawArr = isQ1 ? q1Raw : q2Raw;
-    const setter = isQ1 ? setQ1Raw : setQ2Raw;
-
-    const record = rawArr.find(p => p.empleadoId === empId);
-    if (!record) return;
-
-    const updated = { ...record };
-    const parts = fieldPath.split('.');
-    if (parts.length === 1) {
-      updated[parts[0]] = value;
-    } else if (parts.length === 2) {
-      updated[parts[0]] = {
-        ...updated[parts[0]],
-        [parts[1]]: value
-      };
-    }
-
-    try {
-      const saved = await adapter.savePayroll(updated);
-      setter(prev => prev.map(p => p.empleadoId === empId ? saved : p));
-      await loadAll();
-    } catch (err) {
-      console.error('Error saving cell change:', err);
-      toast.error('Error al guardar cambios de nómina');
-    }
-  };
-
-
   const handlePagar = (emp, cp, sub, restantePagar, quincena) => {
     const maxMonto = Math.max(0, Math.round(restantePagar * 100) / 100);
     const arr = quincena === 1 ? q1Raw : q2Raw;
@@ -2919,7 +2673,7 @@ export const NominaMesTab = () => {
       quincenaOrigen: quincena,
       quincenaDestino: 0,
       nomina,
-      initialTab: yaLiquidado ? 'historial' : 'registrar',
+      initialTab: yaLiquidado || cp?.estadoPago === 'REVISAR' ? 'historial' : 'registrar',
     });
   };
 
@@ -2951,7 +2705,7 @@ export const NominaMesTab = () => {
 
         if (paramAction === 'pagar' || paramAction === 'historial') {
           handlePagar(emp, cp, sub, restantePagar, quincenaNum);
-          if (paramTab) {
+          if (paramTab && cp?.estadoPago !== 'REVISAR') {
             setPayTarget(prev => prev ? ({ ...prev, initialTab: paramTab }) : null);
           }
         } else if (paramAction === 'egresos' || paramAction === 'anticipos') {
@@ -3201,38 +2955,40 @@ export const NominaMesTab = () => {
     }
   };
 
-  const totalPagadoQ1 = q1Rows.reduce((s, r) => s + resolveAbonado(r.cp, r.raw), 0);
-  const totalPagadoQ2 = q2Rows.reduce((s, r) => s + resolveAbonado(r.cp, r.raw), 0);
-  const totalQ1 = q1Rows.reduce((s, r) => s + computeSubtotal(r.emp, r.cp, false), 0);
-  const totalQ2 = q2Rows.reduce((s, r) => s + computeSubtotal(r.emp, r.cp, true), 0);
-
-  const totalPendienteQ1 = q1Rows.reduce((s, r) => s + computePendientePago(r.cp, r.raw, 0), 0);
-  const totalPendienteQ2 = q2Rows.reduce((s, r) => s + computePendientePago(r.cp, r.raw, 0), 0);
-
-  const mesNetoSplit = useMemo(() => {
-    const allRows = [...q1Rows, ...q2Rows];
-    return allRows.reduce(
-      (acc, r) => {
-        const he = r.cp?.ingresos?.horasExtras ?? 0;
-        const { netoMensualidad, netoHorasExtras } = splitNetoPago(r.cp?.netoRecibir ?? 0, he);
-        return {
-          netoMensualidad: acc.netoMensualidad + netoMensualidad,
-          netoHorasExtras: acc.netoHorasExtras + netoHorasExtras,
-        };
-      },
-      { netoMensualidad: 0, netoHorasExtras: 0 },
-    );
-  }, [q1Rows, q2Rows]);
+  const roles = [...rolesQ1, ...rolesQ2];
+  const totalPagado = roles.reduce((s, r) => s + resolveAbonado(r.cp, r.raw), 0);
+  const totalQ1 = rolesQ1.reduce((s, r) => s + r.cp.netoRecibir, 0);
+  const totalQ2 = rolesQ2.reduce((s, r) => s + r.cp.netoRecibir, 0);
+  const totalPendienteQ1 = rolesQ1.reduce((s, r) => s + computePendientePago(r.cp, r.raw), 0);
+  const totalPendienteQ2 = rolesQ2.reduce((s, r) => s + computePendientePago(r.cp, r.raw), 0);
+  const pagadoOtroMes = roles.reduce((s, r) => s + (r.cp.abonadoOtroMes ?? 0), 0);
+  const revisar = roles.filter(r => r.cp.estadoPago === 'REVISAR');
+  const pagadosConSaldo = revisar.reduce((s, r) => s + r.cp.pendiente, 0);
+  const excedente = revisar.reduce((s, r) => s + r.cp.excedente, 0);
+  const hayBajasConImportes = roles.some(r => !includeArchived &&
+    !visibleInPayroll(r.emp, r.raw.fechaFin) && (r.cp.netoRecibir || r.cp.totalAbonado));
+  const mesNetoSplit = roles.reduce((acc, { cp }) => {
+    const split = splitNetoPago(cp.netoRecibir, cp.ingresos.horasExtras);
+    acc.netoMensualidad += split.netoMensualidad;
+    acc.netoHorasExtras += split.netoHorasExtras;
+    return acc;
+  }, { netoMensualidad: 0, netoHorasExtras: 0 });
 
   const mesHEPendiente = useMemo(() => {
     const map = sumPendingHEInRange(pendingOvertime, fechas1.fechaInicio, fechas2.fechaFin);
     return Object.values(map).reduce((s, v) => s + v, 0);
   }, [pendingOvertime, fechas1, fechas2]);
 
-  const totalPagado = totalPagadoQ1 + totalPagadoQ2;
   const totalPendiente = totalPendienteQ1 + totalPendienteQ2;
 
-  if (loading && !employees.length) {
+  if (loadError) return (
+    <div role="alert" className="text-sm p-5 text-red-800">
+      No se pudo cargar la nómina de {mesLabel} {year}.
+      <button type="button" className="ml-3 font-semibold underline" onClick={loadAll}>Reintentar</button>
+    </div>
+  );
+
+  if (loadedMonth !== fechas1.fechaInicio) {
     return (
       <div className="flex items-center justify-center py-20 text-slate-400 text-sm font-semibold">
         <svg className="animate-spin h-5 w-5 mr-3 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -3253,7 +3009,7 @@ export const NominaMesTab = () => {
             Rol Quincenal — {mesLabel} {year}
           </h2>
           <p className="text-slate-500 text-xs mt-0.5">
-            Nómina dividida en primera y segunda quincena. Los cambios se guardan automáticamente al instante.
+            El neto corresponde a las dos quincenas. Los abonos se aplican al rol aunque se paguen otro mes.
           </p>
           <label className="mt-2 flex items-center gap-2 text-xs text-slate-600">
             <input type="checkbox" checked={includeArchived} onChange={e => setIncludeArchived(e.target.checked)} />
@@ -3297,7 +3053,7 @@ export const NominaMesTab = () => {
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm px-3 py-3 md:px-5 md:py-4 flex flex-col md:flex-row md:items-center md:justify-between min-w-0">
           <div className="min-w-0 flex-1">
             <p className="text-[9px] md:text-[10px] font-bold uppercase tracking-wider md:tracking-widest text-slate-400 leading-tight">
-              Total Nómina Mes
+              Nómina neta del mes
             </p>
             <p className="text-sm md:text-2xl font-black text-slate-800 mt-1 md:mt-1 leading-none">
               {formatUSD(totalQ1 + totalQ2)}
@@ -3328,10 +3084,13 @@ export const NominaMesTab = () => {
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm px-3 py-3 md:px-5 md:py-4 flex flex-col md:flex-row md:items-center md:justify-between min-w-0">
           <div className="min-w-0">
             <p className="text-[9px] md:text-[10px] font-bold uppercase tracking-wider md:tracking-widest text-slate-400 leading-tight">
-              Pagado
+              Abonado al rol
             </p>
             <p className="text-sm md:text-2xl font-black text-emerald-600 mt-1 leading-none">
               {formatUSD(totalPagado)}
+            </p>
+            <p className="text-[10px] text-slate-600 mt-1 font-semibold">
+              {pagadoOtroMes > 0 ? 'Incluye ' + formatUSD(pagadoOtroMes) + ' pagados en otros meses' : 'Pagos aplicados a estas quincenas'}
             </p>
           </div>
           <div className="hidden md:block p-3 bg-emerald-50 rounded-lg text-emerald-600 shrink-0">
@@ -3345,7 +3104,7 @@ export const NominaMesTab = () => {
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm px-3 py-3 md:px-5 md:py-4 flex flex-col md:flex-row md:items-center md:justify-between min-w-0">
           <div className="min-w-0">
             <p className="text-[9px] md:text-[10px] font-bold uppercase tracking-wider md:tracking-widest text-slate-400 leading-tight">
-              Total Pendiente
+              Pendiente por rol
             </p>
             <p className="text-sm md:text-2xl font-black text-red-600 mt-1 leading-none">
               {formatUSD(totalPendiente)}
@@ -3358,6 +3117,28 @@ export const NominaMesTab = () => {
           </div>
         </div>
       </div>
+
+      {hayBajasConImportes && (
+        <p className="text-xs text-slate-600">Los totales incluyen roles históricos ocultos. Activa «Incluir dados de baja» para verlos.</p>
+      )}
+      {revisar.length > 0 && (
+        <details className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+          <summary className="cursor-pointer font-semibold">
+            Revisar {revisar.length} {revisar.length === 1 ? 'rol' : 'roles'} antes de pagar
+            {pagadosConSaldo > 0 && ' · ' + formatUSD(pagadosConSaldo) + ' del pendiente figura en roles marcados como pagados'}
+            {excedente > 0 && ' · ' + formatUSD(excedente) + ' por encima del neto'}
+          </summary>
+          <p className="my-2">Cada saldo se calcula por colaborador y quincena. Los excedentes se muestran por separado. Comprueba los abonos en el historial.</p>
+          <ul className="space-y-1">
+            {revisar.map(({ emp, cp, raw }) => (
+              <li key={emp.id + raw.fechaInicio}>
+                {emp.nombre} · {raw.fechaInicio.endsWith('-01') ? '1.ª' : '2.ª'} quincena ·
+                {cp.excedente ? ' Excedente ' + formatUSD(cp.excedente) : ' Diferencia pendiente ' + formatUSD(cp.pendiente)}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       {/* Tab Selector */}
       <div className="flex border border-slate-200 bg-white rounded-t-xl overflow-hidden shadow-xs">
@@ -3402,6 +3183,9 @@ export const NominaMesTab = () => {
 
       {/* Una sola tabla activa + key por quincena: remount limpio (sticky + React 19) */}
       <div className="bg-white rounded-b-xl border-x border-b border-slate-200 shadow-xs overflow-hidden min-h-[250px] transition-all">
+        {(activeTab === 'q1' ? q1Rows : q2Rows).length === 0 ? (
+          <p className="p-6 text-center text-sm text-slate-600">No hay roles visibles para esta quincena.</p>
+        ) : (
         <QuincenaTable
           key={`${year}-${month}-${activeTab}`}
           label={
@@ -3423,11 +3207,11 @@ export const NominaMesTab = () => {
             handlePagar(emp, cp, sub, restante, activeTab === 'q1' ? 1 : 2)
           }
           onPagarCross={(emp, cross) => handlePagarCross(emp, cross)}
-          onCellChange={handleCellChange}
           onOpenEgresos={handleOpenEgresos}
           onOpenIngresos={handleOpenIngresos}
           onOpenPermisos={handleOpenPermisos}
         />
+        )}
       </div>
 
       {payTarget ? (
