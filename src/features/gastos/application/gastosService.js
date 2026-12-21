@@ -16,16 +16,7 @@ export const CATEGORIAS_INGRESO = [
   'Cobros en exceso', 'Reembolsos', 'Intereses', 'Saldo inicial',
 ];
 
-export async function getMetodosPago(desde, hasta) {
-  const params = new URLSearchParams();
-  if (desde) params.append('desde', desde);
-  if (hasta) params.append('hasta', hasta);
-  const url = `/api/compras/metodos-pago${params.toString() ? '?' + params.toString() : ''}`;
-  const res = await fetch(url, { headers: getHeaders() });
-  const data = await res.json();
-  if (!res.ok || !data.success) throw new Error(data.error?.message || 'Error al obtener métodos de pago');
-  return data.data;
-}
+export { getMetodosPago } from '../../compras/application/comprasService.js';
 
 // ── Gastos Generales ─────────────────────────────────────────────────────────
 

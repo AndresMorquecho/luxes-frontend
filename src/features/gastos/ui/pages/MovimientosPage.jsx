@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
+import { agruparCuentas } from '../../../../shared/utils/cuentas.js';
 import { useNavigate } from 'react-router-dom';
 import { Pencil, Trash2, ArrowUpRight, X } from 'lucide-react';
 import { ModalPortal, deferClose } from '../../../../shared/ui/components/ModalPortal.jsx';
@@ -93,7 +94,9 @@ export const MovimientosPage = () => {
           desde: fechas.desde,
           hasta: fechas.hasta,
           tipo: filtroTipo,
-          metodoPagoId: filtroMetodo || undefined,
+          ...(filtroMetodo.startsWith('cuenta:')
+            ? { cuentaId: filtroMetodo.slice('cuenta:'.length) }
+            : { metodoPagoId: filtroMetodo || undefined }),
         }),
         getMetodosPago().catch(() => []),
       ]);
@@ -652,9 +655,12 @@ export const MovimientosPage = () => {
             value={filtroMetodo}
             onChange={e => setFiltroMetodo(e.target.value)}
             className="mv-input"
-            style={{ width: '180px' }}
+            style={{ width: '245px', maxWidth: '100%' }}
           >
             <option value="">Todos los métodos</option>
+            {agruparCuentas(metodosPago).filter(g => g.metodos.length > 1 && g.metodos.some(m => m.activo)).map(g => (
+              <option key={g.id} value={`cuenta:${g.id}`}>{g.nombre}</option>
+            ))}
             {metodosPago.filter(mp => mp.activo).map(mp => (
               <option key={mp.id} value={mp.id}>{mp.nombre}</option>
             ))}

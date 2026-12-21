@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { detalleCierreVacio } from '../../../../shared/utils/cuentas.js';
 import { Link, useNavigate } from 'react-router-dom';
 import { ModalPortal, deferClose } from '../../../../shared/ui/components/ModalPortal.jsx';
 import {
@@ -2153,14 +2154,7 @@ export const GastosPage = ({ defaultTab = 'gastos' }) => {
                   fechaFin: cierreDates.hasta,
                   totalIngresos: 0,
                   totalEgresos: 0,
-                  metodosDetalle: metodosPago.map(m => ({
-                    metodoPagoId: m.id,
-                    nombre: m.nombre,
-                    saldoInicial: 0,
-                    ingresos: 0,
-                    egresos: 0,
-                    saldoFinal: 0
-                  })),
+                  metodosDetalle: detalleCierreVacio(metodosPago),
                   seccionIngresos: { items: [] },
                   seccionEgresos: { items: [] }
                 }}
@@ -2176,14 +2170,7 @@ export const GastosPage = ({ defaultTab = 'gastos' }) => {
                     fechaFin: cierreDates.hasta,
                     totalIngresos: 0,
                     totalEgresos: 0,
-                    metodosDetalle: metodosPago.map(m => ({
-                      metodoPagoId: m.id,
-                      nombre: m.nombre,
-                      saldoInicial: 0,
-                      ingresos: 0,
-                      egresos: 0,
-                      saldoFinal: 0
-                    })),
+                    metodosDetalle: detalleCierreVacio(metodosPago),
                     seccionIngresos: { items: [] },
                     seccionEgresos: { items: [] }
                   }),
