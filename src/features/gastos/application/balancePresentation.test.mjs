@@ -1,6 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { monthRange, surveyPresentation, percentageChange, totalsForMonth } from './balancePresentation.js';
+import { payrollDifferences, cashCategories, monthRange, surveyPresentation, percentageChange, totalsForMonth } from './balancePresentation.js';
+
+test('los abonos de otros meses no se suman de nuevo a la caja', () => {
+  const n = { abonadoRol:99, pendiente:3, excedente:2, abonadoAntes:0, abonadoEnPeriodo:50,
+    pendienteCorte:52, excedenteCorte:2, pagosPeriodo:70, deRolesPeriodo:50, porMesRol:[{monto:20},{monto:50}] };
+  assert.deepEqual(payrollDifferences(100,n), { neto:0, corte:0, caja:0, vinculo:0 });
+  assert.equal(payrollDifferences(100,{...n,deRolesPeriodo:49.99}).vinculo,-0.01);
+  assert.deepEqual(cashCategories({desglose:{roles:70,anticipos:5},porTipo:{grupo:75}}),{roles:70,anticipos:5});
+  assert.deepEqual(cashCategories({porTipo:{grupo:75}}),{grupo:75});
+});
 
 test('monthly summary excludes prior and later months from annual comparison series',()=>{
   const series={ingresos:{ENE:10000,AGO:20000,SEP:150,OCT:90000},egresos:{AGO:1000,SEP:50}};

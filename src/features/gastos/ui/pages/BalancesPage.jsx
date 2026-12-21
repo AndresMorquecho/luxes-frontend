@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useBalancesReport } from '../../application/useBalancesReport';
-import { monthRange, yearRange, surveyPresentation, formatBalanceMoney, percentageChange, totalsForMonth } from '../../application/balancePresentation';
+import { PayrollBalance, BalanceReview } from './PayrollBalance';
+import { cashCategories, monthRange, yearRange, surveyPresentation, formatBalanceMoney, percentageChange, totalsForMonth } from '../../application/balancePresentation';
 import {
   DollarSign,
   Calendar,
@@ -37,6 +38,20 @@ import {
 
 
 // --- CONSTANTES GLOBALES ---
+function chartRotations(data, total) {
+  let value = 0;
+  return data.map(item => {
+    const rotation = total > 0 ? value / total * 360 : 0;
+    value += item.value;
+    return rotation;
+  });
+}
+
+function percentageLabel(value) {
+  if (value > 0 && value < 0.05) return '<0,1%';
+  return value.toLocaleString('es-EC', { maximumFractionDigits: 1 }) + '%';
+}
+
 const MONTHS_LIST = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
 const MONTH_FULL_NAMES = {
   ENE: 'Enero', FEB: 'Febrero', MAR: 'Marzo', ABR: 'Abril', MAY: 'Mayo', JUN: 'Junio',
@@ -47,7 +62,7 @@ const MONTH_FULL_NAMES = {
 
 function DonutChart({ data, title }) {
   const total = data.reduce((sum, item) => sum + (item.value || 0), 0);
-  let accumulatedPercent = 0;
+  const rotations = chartRotations(data, total);
 
   return (
     <div className="flex flex-col items-center p-6 bg-white rounded-2xl border border-slate-100 shadow-sm w-full transition-all hover:shadow-md">
@@ -60,8 +75,7 @@ function DonutChart({ data, title }) {
                 const percent = (item.value / total) * 100;
                 const strokeLength = (percent * 282.6) / 100; // 2 * PI * r(45) = 282.74
                 const strokeOffset = 282.6 - strokeLength;
-                const rotation = (accumulatedPercent * 360) / 100;
-                accumulatedPercent += percent;
+                const rotation = rotations[idx];
 
                 return (
                   <circle
@@ -83,7 +97,7 @@ function DonutChart({ data, title }) {
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
               <span className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Total</span>
               <span className="text-sm font-black text-slate-800 mt-0.5">
-                {data[0]?.isCurrency ? `$${Math.round(total).toLocaleString()}` : total}
+                {data[0]?.isCurrency ? formatBalanceMoney(total) : total}
               </span>
             </div>
           </div>
@@ -98,7 +112,7 @@ function DonutChart({ data, title }) {
                     <span className="font-semibold text-slate-500">{item.label}</span>
                   </div>
                   <span className="font-bold text-slate-700">
-                    {pct}% ({item.isCurrency ? `$${Math.round(item.value).toLocaleString()}` : item.value})
+                    {pct}% ({item.isCurrency ? formatBalanceMoney(item.value) : item.value})
                   </span>
                 </div>
               );
@@ -227,7 +241,7 @@ function TrendChart({ data, title, keys, colors, labels }) {
                       fill="white"
                       className="text-[7px] font-black opacity-0 group-hover/dot:opacity-100 transition-opacity duration-200 pointer-events-none"
                     >
-                      ${Math.round(p.value).toLocaleString()}
+                      {formatBalanceMoney(p.value)}
                     </text>
                   </g>
                 ))}
@@ -561,7 +575,7 @@ function DoubleBarChart({ data, keys, colors, labels, year }) {
           <div className="flex items-center gap-1.5">
             <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: hoveredBar.color }} />
             <span>{hoveredBar.label}:</span>
-            <span className="text-white font-black">${Math.round(hoveredBar.value).toLocaleString()}</span>
+            <span className="text-white font-black">{formatBalanceMoney(hoveredBar.value)}</span>
           </div>
         </div>
       )}
@@ -704,7 +718,7 @@ function WeeklySalesChart({ data, color }) {
           style={{ left: `${tooltipPos.x}px`, top: `${tooltipPos.y}px` }}
         >
           <span className="text-slate-400 text-[8px] uppercase tracking-wider">{hoveredBar.label} ({hoveredBar.range})</span>
-          <span className="text-white font-black">${Math.round(hoveredBar.value).toLocaleString()}</span>
+          <span className="text-white font-black">{formatBalanceMoney(hoveredBar.value)}</span>
         </div>
       )}
     </div>
@@ -714,7 +728,7 @@ function WeeklySalesChart({ data, color }) {
 // --- ATTRIBUTION DONUT CHART COMPONENT ---
 function AttributionDonutChart({ data, title, subtitle, centerText, centerGrowth, footerText, type, periodLabel }) {
   const total = data.reduce((sum, item) => sum + (item.value || 0), 0);
-  let accumulatedPercent = 0;
+  const rotations = chartRotations(data, total);
 
   return (
     <div className="bg-white p-6 rounded-3xl border border-slate-150 shadow-sm flex flex-col justify-between hover:shadow-md transition-all">
@@ -746,8 +760,7 @@ function AttributionDonutChart({ data, title, subtitle, centerText, centerGrowth
                 const percent = (item.value / (total || 1)) * 100;
                 const strokeLength = (percent * 282.6) / 100;
                 const strokeOffset = 282.6 - strokeLength;
-                const rotation = (accumulatedPercent * 360) / 100;
-                accumulatedPercent += percent;
+                const rotation = rotations[idx];
 
                 return (
                   <circle
@@ -945,7 +958,7 @@ function WeeklyExpensesChart({ data, color }) {
           style={{ left: `${tooltipPos.x}px`, top: `${tooltipPos.y}px` }}
         >
           <span className="text-slate-400 text-[8px] uppercase tracking-wider">{hoveredBar.label}</span>
-          <span className="text-white font-black">${Math.round(hoveredBar.value).toLocaleString()}</span>
+          <span className="text-white font-black">{formatBalanceMoney(hoveredBar.value)}</span>
         </div>
       )}
     </div>
@@ -972,7 +985,7 @@ function PagarComboChart({ data }) {
     1
   );
   const yMax = rawMax * 1.2;
-  const slotWidth = chartWidth / 12;
+  const slotWidth = chartWidth / Math.max(1, data.length);
   const barWidth = 14;
   const gap = 2;
 
@@ -1073,7 +1086,7 @@ function PagarComboChart({ data }) {
                 className="transition-all duration-300 hover:brightness-95 cursor-pointer"
                 onMouseEnter={() => setHoveredPoint({
                   label: `${d.label} - Comprometido`,
-                  value: `$${d.comprometido.toLocaleString()}`
+                  value: formatBalanceMoney(d.comprometido)
                 })}
                 onMouseLeave={() => setHoveredPoint(null)}
               />
@@ -1095,8 +1108,8 @@ function PagarComboChart({ data }) {
                 fill="#10b981"
                 className="transition-all duration-300 hover:brightness-95 cursor-pointer"
                 onMouseEnter={() => setHoveredPoint({
-                  label: `${d.label} - Egresado (Abonado)`,
-                  value: `$${d.egresado.toLocaleString()}`
+                  label: `${d.label} - Abonado a las OC`,
+                  value: formatBalanceMoney(d.egresado)
                 })}
                 onMouseLeave={() => setHoveredPoint(null)}
               />
@@ -1119,7 +1132,7 @@ function PagarComboChart({ data }) {
                 className="transition-all duration-300 hover:brightness-95 cursor-pointer"
                 onMouseEnter={() => setHoveredPoint({
                   label: `${d.label} - Saldo Pendiente`,
-                  value: `$${d.pendiente.toLocaleString()}`
+                  value: formatBalanceMoney(d.pendiente)
                 })}
                 onMouseLeave={() => setHoveredPoint(null)}
               />
@@ -1158,12 +1171,14 @@ function PagarComboChart({ data }) {
 export function BalancesPage() {
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Guayaquil' });
   const currentYear = Number(today.slice(0, 4));
+  const years = Array.from({ length: Math.max(2026, currentYear) - 2022 }, (_, i) => Math.max(2026, currentYear) - i);
   const [periodo, setPeriodo] = useState(String(currentYear));
   const [selectedHeaderMonth, setSelectedHeaderMonth] = useState(MONTHS_LIST[Number(today.slice(5, 7)) - 1]);
   const [activeTab, setActiveTab] = useState('resumen');
   const monthIndex = MONTHS_LIST.indexOf(selectedHeaderMonth);
   const { desde, hasta } = monthRange(periodo, monthIndex);
-  const activeMonths = [selectedHeaderMonth];
+  const abierto = hasta > today;
+  const nombreMes = MONTH_FULL_NAMES[selectedHeaderMonth] + ' ' + periodo;
   const flujoYear = Number(periodo);
   const facturacionYear = Number(periodo);
   const [ventasMesYear, setVentasMesYear] = useState(currentYear);
@@ -1176,20 +1191,19 @@ export function BalancesPage() {
   const previousMonth = useBalancesReport(monthRange(periodo, monthIndex - 1), activeTab === 'ventas');
   const flujoReport = useBalancesReport(yearRange(flujoYear), activeTab === 'resumen');
   const flujoPrevReport = useBalancesReport(yearRange(flujoYear - 1), activeTab === 'resumen');
-  const factReport = useBalancesReport(yearRange(facturacionYear), activeTab === 'resumen');
-  const factPrevReport = useBalancesReport(yearRange(facturacionYear - 1), activeTab === 'resumen');
+  const payableReport = useBalancesReport({ desde: periodo + '-01-01', hasta }, activeTab === 'pagar');
   const salesReport = useBalancesReport(yearRange(ventasMesYear), activeTab === 'ventas');
   const cobrarHasta = monthRange(cobrarYear, monthIndex).hasta;
   const receivablesReport = useBalancesReport({ desde: `${cobrarYear}-01-01`, hasta: cobrarHasta }, activeTab === 'cobrar');
-  const reports = [periodReport, previousMonth, flujoReport, flujoPrevReport, factReport, factPrevReport, salesReport, receivablesReport];
+  const reports = [periodReport, previousMonth, flujoReport, flujoPrevReport, payableReport, salesReport, receivablesReport];
   const loading = reports.some(r => r.loading);
   const error = reports.find(r => r.error)?.error;
   const data = periodReport.data;
   const weeklyDataReal = data, weeklyGastosDataReal = data;
   const flujoDataReal = flujoReport.data, flujoDataRealPrev = flujoPrevReport.data;
-  const facturacionDataReal = factReport.data, facturacionDataRealPrev = factPrevReport.data;
+  const facturacionDataReal = flujoReport.data, facturacionDataRealPrev = flujoPrevReport.data;
   const ventasMesDataReal = salesReport.data, cobrarDataReal = receivablesReport.data;
-  const loadingFlujo = flujoReport.loading, loadingFacturacion = factReport.loading;
+  const loadingFlujo = flujoReport.loading, loadingFacturacion = flujoReport.loading;
   const loadingWeekly = periodReport.loading, loadingWeeklyGastos = periodReport.loading;
   const loadingVentasMes = salesReport.loading, loadingCobrar = receivablesReport.loading;
 
@@ -1249,7 +1263,7 @@ export function BalancesPage() {
   const totalVentas = Object.values(ventas.porMes || {}).reduce((sum, v) => sum + v, 0);
   const totalGastos = Object.values(gastosDevengados.porMes || {}).reduce((sum, v) => sum + v, 0);
   const totalIngresos = Object.values(ingresosMetodo || {}).reduce((sum, v) => sum + v, 0);
-  const totalEgresos = Object.values(egresos.porTipo || {}).reduce((sum, v) => sum + v, 0);
+  const totalEgresos = Object.values(cashCategories(egresos)).reduce((sum, v) => sum + v, 0);
   const ctasPorCobrarTotal = Object.values(cuentasPorCobrar || {}).reduce((sum, v) => sum + v, 0);
   const ctasPorPagarTotal = Object.values(cuentasPorPagar || {}).reduce((sum, v) => sum + v.pendiente, 0);
 
@@ -1258,7 +1272,7 @@ export function BalancesPage() {
   // Cards follow the selected month; charts retain separate monthly bars for comparison.
   const flujoMonthsData = flujoDataReal?.comparativos?.ingresosEgresos || {};
   const flujoMonthsDataPrev = flujoDataRealPrev?.comparativos?.ingresosEgresos || {};
-  const { ingresos: ingresosTotal = 0, egresos: egresosTotal = 0 } = totalsForMonth(flujoMonthsData, selectedHeaderMonth);
+  const ingresosTotal = totalIngresos, egresosTotal = totalEgresos;
   const { ingresos: ingresosTotalPrev = 0, egresos: egresosTotalPrev = 0 } = totalsForMonth(flujoMonthsDataPrev, selectedHeaderMonth);
   const netTotal = ingresosTotal - egresosTotal;
   const netTotalPrev = ingresosTotalPrev - egresosTotalPrev;
@@ -1268,7 +1282,7 @@ export function BalancesPage() {
 
   const facturacionMonthsData = facturacionDataReal?.comparativos?.ventasGastos || {};
   const facturacionMonthsDataPrev = facturacionDataRealPrev?.comparativos?.ventasGastos || {};
-  const { ventas: ventasTotal = 0, gastos: gastosTotal = 0 } = totalsForMonth(facturacionMonthsData, selectedHeaderMonth);
+  const ventasTotal = totalVentas, gastosTotal = totalGastos;
   const { ventas: ventasTotalPrev = 0, gastos: gastosTotalPrev = 0 } = totalsForMonth(facturacionMonthsDataPrev, selectedHeaderMonth);
   const utilidadTotal = ventasTotal - gastosTotal;
   const utilidadTotalPrev = ventasTotalPrev - gastosTotalPrev;
@@ -1309,10 +1323,7 @@ export function BalancesPage() {
               onChange={(e) => changeYear(e.target.value)}
               className="appearance-none bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold px-4 py-2.5 pr-8 rounded-xl cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all shadow-sm"
             >
-              <option value="2026">2026</option>
-              <option value="2025">2025</option>
-              <option value="2024">2024</option>
-              <option value="2023">2023</option>
+              {years.map(y => <option key={y} value={y}>{y}</option>)}
             </select>
             <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
               <ChevronDown size={14} />
@@ -1356,6 +1367,9 @@ export function BalancesPage() {
         })}
       </div>
 
+      {abierto && <p className="text-sm text-slate-600">{desde > today ? 'Período futuro' : 'Mes en curso'} · Las cifras son provisionales.</p>}
+      {['resumen', 'gastos', 'pagar'].includes(activeTab) && <BalanceReview revision={data?.revision} />}
+
       <div className="bg-slate-50/50 border border-slate-100 p-1 rounded-3xl">
 
         {activeTab === 'resumen' && (
@@ -1371,6 +1385,37 @@ export function BalancesPage() {
                 </div>)}
               </div>
             </section>
+            <details className="rounded-2xl border border-slate-200 bg-white p-4">
+              <summary className="cursor-pointer font-bold text-sm text-slate-800">Comparar los meses de {periodo} al centavo</summary>
+              <p className="text-xs text-slate-500 mt-3">Las ventas incluyen IVA. El flujo se calcula con las entradas y salidas de cada mes. Selecciona un mes para ver su detalle.</p>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-right tabular-nums whitespace-nowrap mt-3">
+                  <thead className="text-slate-600"><tr>
+                    {['Mes', 'Ventas', 'Gastos', 'Ventas menos gastos', 'Ingresos', 'Egresos', 'Flujo de caja'].map(k =>
+                      <th scope="col" className="px-3 py-2 first:text-left" key={k}>{k}</th>)}
+                  </tr></thead>
+                  <tbody>
+                    {monthsList.map((m, i) => {
+                      const selected = m === selectedHeaderMonth;
+                      const { ventas, gastos, ingresos, egresos } = selected
+                        ? { ventas: totalVentas, gastos: totalGastos, ingresos: totalIngresos, egresos: totalEgresos }
+                        : totalsForMonth({ ...facturacionMonthsData, ...flujoMonthsData }, m);
+                      const mes = monthRange(periodo, i);
+                      return <tr key={m} className={`border-t border-slate-100 ${selected ? 'bg-blue-50 font-bold' : 'text-slate-700'}`}>
+                        <th scope="row" className="text-left px-3 py-2">
+                          <button type="button" onClick={() => setSelectedHeaderMonth(m)} aria-pressed={selected} className="text-blue-700 hover:underline">{MONTH_FULL_NAMES[m]}</button>
+                          {mes.hasta > today && <span className="text-slate-500 font-normal"> · {mes.desde > today ? 'Futuro' : 'En curso'}</span>}
+                        </th>
+                        {![ventas, gastos, ingresos, egresos].some(Boolean)
+                          ? <td colSpan={6} className="text-center text-slate-500">Sin importes registrados</td>
+                          : [ventas, gastos, ventas - gastos, ingresos, egresos, ingresos - egresos].map((v, j) =>
+                            <td key={j} className={`px-3 py-2 ${v < 0 ? 'text-rose-700' : ''}`}>{fmt(v)}</td>)}
+                      </tr>;
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </details>
             <div className="bg-white p-6 rounded-3xl border border-slate-150 shadow-sm space-y-6 relative hover:shadow-md transition-all">
               <div className="flex justify-between items-center">
                 <div className="flex items-center gap-3">
@@ -1401,7 +1446,7 @@ export function BalancesPage() {
                   {renderGrowthIndicator(egresosGrowth, 'text-amber-600')}
                 </div>
                 <div className="bg-blue-50/40 p-4 rounded-2xl border border-blue-500/5 space-y-1">
-                  <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Resultado neto</span>
+                  <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Flujo neto</span>
                   <span className="text-base font-black text-slate-800 block">{fmt(netTotal)}</span>
                   {renderGrowthIndicator(netGrowth, 'text-blue-600')}
                 </div>
@@ -1462,7 +1507,7 @@ export function BalancesPage() {
                     <FileText size={24} />
                   </div>
                   <div>
-                    <h3 className="text-lg font-black text-slate-800 tracking-tight leading-tight">Facturación y costos</h3>
+                    <h3 className="text-lg font-black text-slate-800 tracking-tight leading-tight">Ventas y gastos devengados</h3>
                     <div className="flex items-center gap-2 mt-1">
                       <p className="text-xs font-bold text-slate-400">Ventas vs Gastos</p>
                       <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200/60 text-slate-500 uppercase tracking-wider">
@@ -1485,7 +1530,7 @@ export function BalancesPage() {
                   {renderGrowthIndicator(gastosGrowth, 'text-rose-600')}
                 </div>
                 <div className="bg-purple-50/40 p-4 rounded-2xl border border-purple-500/5 space-y-1">
-                  <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Utilidad bruta</span>
+                  <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Ventas menos gastos</span>
                   <span className="text-base font-black text-slate-800 block">{fmt(utilidadTotal)}</span>
                   {renderGrowthIndicator(utilidadGrowth, 'text-purple-600')}
                 </div>
@@ -1701,10 +1746,7 @@ export function BalancesPage() {
                           onChange={(e) => setVentasMesYear(Number(e.target.value))}
                           className="appearance-none bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold px-4 py-2 pr-8 rounded-xl cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all"
                         >
-                          <option value={2026}>2026</option>
-                          <option value={2025}>2025</option>
-                          <option value={2024}>2024</option>
-                          <option value={2023}>2023</option>
+                          {years.map(y => <option key={y} value={y}>{y}</option>)}
                         </select>
                         <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
                           <ChevronDown size={14} />
@@ -1818,10 +1860,7 @@ export function BalancesPage() {
                           onChange={(e) => setCobrarYear(Number(e.target.value))}
                           className="appearance-none bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold px-4 py-2 pr-8 rounded-xl cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all"
                         >
-                          <option value={2026}>2026</option>
-                          <option value={2025}>2025</option>
-                          <option value={2024}>2024</option>
-                          <option value={2023}>2023</option>
+                          {years.map(y => <option key={y} value={y}>{y}</option>)}
                         </select>
                         <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
                           <ChevronDown size={14} />
@@ -2021,7 +2060,7 @@ export function BalancesPage() {
         {activeTab === 'gastos' && (() => {
           const activeG = weeklyGastosDataReal || data || {};
           const gTypes = activeG.gastosDevengados?.porTipo || {};
-          const eTypes = activeG.egresos?.porTipo || {};
+          const eTypes = cashCategories(activeG.egresos);
 
           let devengadosTotal = 0;
           let egresosTotal = 0;
@@ -2063,12 +2102,12 @@ export function BalancesPage() {
 
           const dSum = devengadosList.reduce((sum, item) => sum + item.value, 0);
           devengadosList.forEach(item => {
-            item.pct = dSum > 0 ? Math.round((item.value / dSum) * 100) : 0;
+            item.pct = dSum > 0 ? item.value / dSum * 100 : 0;
           });
 
           egresosTotal = Object.values(eTypes).reduce((s, v) => s + v, 0);
-          const eColors = ['#f59e0b', '#e11d48', '#0284c7', '#10b981', '#8b5cf6', '#a855f7'];
-          egresosList = Object.entries(eTypes).map(([k, v], idx) => ({
+          const eColors = ['#f59e0b', '#e11d48', '#0284c7', '#10b981', '#8b5cf6', '#a855f7', '#0e7490', '#4f46e5', '#be185d', '#475569', '#65a30d', '#0f766e'];
+          egresosList = Object.entries(eTypes).filter(([, v]) => v !== 0).map(([k, v], idx) => ({
             label: k,
             value: v,
             pct: 0,
@@ -2077,7 +2116,7 @@ export function BalancesPage() {
 
           const eSum = egresosList.reduce((sum, item) => sum + item.value, 0);
           egresosList.forEach(item => {
-            item.pct = eSum > 0 ? Math.round((item.value / eSum) * 100) : 0;
+            item.pct = eSum > 0 ? item.value / eSum * 100 : 0;
           });
 
           const wData = (weeklyGastosDataReal || activeG).gastosDevengados?.porSemana || {};
@@ -2096,9 +2135,7 @@ export function BalancesPage() {
           }));
           iessTotal = activeG.nomina?.iessTotal || 0;
 
-          const r = 36;
-          const circ = 2 * Math.PI * r;
-          let accumulatedPercent = 0;
+          const rotations = chartRotations(egresosList, egresosTotal);
 
           const maxNomCargo = Math.max(...nominaCargos.map(c => c.value), 1);
 
@@ -2109,6 +2146,7 @@ export function BalancesPage() {
 
           return (
             <div className="space-y-6 p-4 animate-fadeIn">
+              <PayrollBalance report={activeG} mes={nombreMes} abierto={abierto} />
               {/* TOP ROW */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
 
@@ -2139,14 +2177,14 @@ export function BalancesPage() {
                         const colorBg = item.color.split(' ')[0];
                         const colorText = item.color.split(' ')[1];
                         return (
-                          <div key={idx} className="flex items-center gap-4 text-xs font-medium text-slate-700">
+                          <div key={idx} className="flex items-center gap-1.5 sm:gap-4 text-xs font-medium text-slate-700">
                             {/* Icon badge */}
                             <div className={`p-2 rounded-xl bg-slate-50 border border-slate-100 shrink-0 ${colorText}`}>
                               <Icon size={16} />
                             </div>
 
                             {/* Label */}
-                            <span className="w-28 truncate font-extrabold text-slate-500 uppercase tracking-wider text-[10px]">{item.label}</span>
+                            <span className="w-24 sm:w-32 font-extrabold text-slate-500 uppercase tracking-wider text-[10px]">{item.label}</span>
 
                             {/* Progress bar */}
                             <div className="flex-1 bg-slate-100 h-2.5 rounded-full overflow-hidden">
@@ -2154,7 +2192,7 @@ export function BalancesPage() {
                             </div>
 
                             {/* Percentage and Value */}
-                            <span className="w-10 text-right font-black text-slate-800">{item.pct}%</span>
+                            <span className="w-12 text-right font-black text-slate-800">{percentageLabel(item.pct)}</span>
                             <span className="w-20 text-right font-extrabold text-slate-500">{fmt(item.value)}</span>
                           </div>
                         );
@@ -2162,15 +2200,7 @@ export function BalancesPage() {
                     </div>
                   </div>
 
-                  {/* X Axis ticks */}
-                  <div className="mt-6 pt-4 border-t border-slate-100 flex justify-between text-[9px] font-bold text-slate-400 pl-40 pr-32">
-                    <span>0%</span>
-                    <span>10%</span>
-                    <span>20%</span>
-                    <span>30%</span>
-                    <span>40%</span>
-                    <span>50%</span>
-                  </div>
+                  <p className="mt-4 text-xs text-slate-500">Las barras indican la proporción de cada categoría sobre el total devengado.</p>
                 </div>
 
                 {/* Egresos Reales Card */}
@@ -2178,7 +2208,7 @@ export function BalancesPage() {
                   <div>
                     {/* Header */}
                     <div className="mb-6">
-                      <h3 className="text-lg font-black text-slate-850 uppercase tracking-wider leading-tight">Distribución de Egresos Reales (Desembolsos)</h3>
+                      <h3 className="text-lg font-black text-slate-850 uppercase tracking-wider leading-tight">Egresos por fecha de pago</h3>
                       <div className="flex items-center gap-2 mt-1">
                         <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200/60 text-slate-500 uppercase tracking-wider">
                           {MONTH_FULL_NAMES[selectedHeaderMonth]} {desde.split('-')[0]}
@@ -2190,11 +2220,11 @@ export function BalancesPage() {
                     <div className="mb-6">
                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Total desembolsado</span>
                       <h2 className="text-2xl font-black text-slate-800 mt-1">{fmt(egresosTotal)}</h2>
-                      <p className="text-xs text-slate-600 mt-1">Los pagos y anticipos se cuentan en la fecha en que salió el dinero.</p>
+                      <p className="text-xs text-slate-600 mt-1">Los pagos se agrupan por fecha de salida y pueden incluir roles de otros meses.</p>
                     </div>
 
                     {/* Donut chart + legends list (Spaced out to match height of devengados card) */}
-                    <div className="flex flex-col sm:flex-row items-center gap-8 justify-center min-h-[360px]">
+                    <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center gap-5 justify-center min-h-[340px]">
                       {/* Donut SVG */}
                       <div className="relative w-44 h-44 shrink-0">
                         <svg viewBox="0 0 100 100" className="w-full h-full transform -rotate-90">
@@ -2202,8 +2232,7 @@ export function BalancesPage() {
                             const percent = (item.value / (egresosTotal || 1)) * 100;
                             const strokeLength = (percent * 282.6) / 100;
                             const strokeOffset = 282.6 - strokeLength;
-                            const rotation = (accumulatedPercent * 360) / 100;
-                            accumulatedPercent += percent;
+                            const rotation = rotations[idx];
 
                             return (
                               <circle
@@ -2231,9 +2260,8 @@ export function BalancesPage() {
                       </div>
 
                       {/* Legends (Increased line height/padding for alignment) */}
-                      <div className="space-y-5 flex-1 w-full text-xs">
+                      <div className="flex-1 w-full text-xs">
                         {egresosList.map((item, idx) => {
-                          const pct = egresosTotal > 0 ? ((item.value / egresosTotal) * 100).toFixed(0) : 0;
                           return (
                             <div key={idx} className="flex items-center justify-between py-2.5 border-b border-slate-50 last:border-none">
                               <div className="flex items-center gap-2">
@@ -2241,7 +2269,7 @@ export function BalancesPage() {
                                 <span className="font-extrabold text-slate-500 uppercase tracking-wider text-[10px]">{item.label}</span>
                               </div>
                               <div className="text-right flex items-center gap-3">
-                                <span className="font-extrabold text-slate-805">{pct}%</span>
+                                <span className="font-extrabold text-slate-805">{percentageLabel(item.pct)}</span>
                                 <span className="font-black text-slate-600 min-w-20 text-right tabular-nums">{fmt(item.value)}</span>
                               </div>
                             </div>
@@ -2252,25 +2280,6 @@ export function BalancesPage() {
                   </div>
                 </div>
               </div>
-
-              {activeG.nomina?.abonadoRol != null && (
-                <section className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-                  <h3 className="font-bold text-slate-800">Conciliación de nómina</h3>
-                  <div className="grid gap-4 sm:grid-cols-2 text-sm text-slate-600">
-                    <div>
-                      <h4 className="font-semibold text-slate-900">Roles del período</h4>
-                      <p>De {fmt(gTypes['Nómina'])} netos se abonaron <strong>{fmt(activeG.nomina.abonadoRol)}</strong>.
-                        {' '}{fmt(activeG.nomina.abonadoFueraPeriodo)} se pagaron fuera del período.</p>
-                      <p>Pendiente por rol {fmt(activeG.nomina.pendiente)} · Excedentes {fmt(activeG.nomina.excedente)}</p>
-                    </div>
-                    <div>
-                      <h4 className="font-semibold text-slate-900">Caja del período</h4>
-                      <p>Salieron <strong>{fmt(eTypes['Nómina y Anticipos'])}</strong> en total.
-                        {' '}Los pagos de cualquier rol suman {fmt(activeG.nomina.pagosPeriodo)} y los anticipos {fmt(activeG.nomina.anticipos)}.</p>
-                    </div>
-                  </div>
-                </section>
-              )}
 
               {/* BOTTOM ROW */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
@@ -2366,7 +2375,7 @@ export function BalancesPage() {
             { pct: displayIncPct, color: '#f43f5e' }
           ];
 
-          let accumulatedPercent = 0;
+          const rotations = chartRotations(segments.map(s => ({ value: s.pct })), 100);
 
           return (
             <div className="space-y-6 p-4 animate-fadeIn">
@@ -2394,8 +2403,7 @@ export function BalancesPage() {
                             if (item.pct <= 0) return null;
                             const strokeLength = (item.pct * 282.6) / 100;
                             const strokeOffset = 282.6 - strokeLength;
-                            const rotation = (accumulatedPercent * 360) / 100;
-                            accumulatedPercent += item.pct;
+                            const rotation = rotations[idx];
 
                             return (
                               <circle
@@ -2554,37 +2562,15 @@ export function BalancesPage() {
         {/* TAB 5: CUENTAS POR PAGAR */}
         {activeTab === 'pagar' && (() => {
           // --- CALCULATIONS & DATA ---
-          let compTotal = 0;
-          let egrTotal = 0;
-          let pendTotal = 0;
-          let pagarTotal = 0;
-          let avgCumplimiento = 0;
-          let breakdownList = [];
-
-          const listData = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
-          breakdownList = listData.map(mes => {
-            const isMonthActive = activeMonths.includes(mes);
-            if (!isMonthActive) {
-              return { label: mes, comprometido: 0, egresado: 0, pendiente: 0, cumplimiento: 0 };
-            }
-            const item = (data && data.cuentasPorPagar && data.cuentasPorPagar[mes]) || { total: 0, pagado: 0, pendiente: 0 };
-            const pct = item.total > 0 ? Math.round((item.pagado / item.total) * 100) : 0;
-            return {
-              label: mes,
-              comprometido: item.total || 0,
-              egresado: item.pagado || 0,
-              pendiente: item.pendiente || 0,
-              cumplimiento: pct
-            };
+          const breakdownList = MONTHS_LIST.slice(0, monthIndex + 1).map(label => {
+            const item = (label === selectedHeaderMonth ? data : payableReport.data)?.cuentasPorPagar?.[label];
+            const comprometido = item?.total ?? 0;
+            const egresado = item?.pagado ?? 0;
+            return { label, comprometido, egresado, pendiente: item?.pendiente ?? 0,
+              cumplimiento: comprometido ? Math.round(egresado / comprometido * 100) : 0 };
           });
-
-          compTotal = breakdownList.reduce((s, v) => s + v.comprometido, 0);
-          egrTotal = breakdownList.reduce((s, v) => s + v.egresado, 0);
-          pendTotal = compTotal - egrTotal;
-          pagarTotal = breakdownList.reduce((s, v) => s + v.pendiente, 0);
-          const activeCount = breakdownList.filter(v => activeMonths.includes(v.label) && v.comprometido > 0).length || 1;
-          avgCumplimiento = Math.round(breakdownList.reduce((s, v) => s + v.cumplimiento, 0) / activeCount);
-
+          const { comprometido: compTotal, egresado: egrTotal, pendiente: pagarTotal, cumplimiento: avgCumplimiento } = breakdownList[monthIndex];
+          const compras = data?.comprasDetalle;
 
           return (
             <div className="bg-white p-6 rounded-3xl border border-slate-150 shadow-sm space-y-8 animate-fadeIn">
@@ -2593,14 +2579,14 @@ export function BalancesPage() {
                 <div>
                   <h2 className="text-xl font-black text-slate-805 uppercase tracking-wider">CUENTAS POR PAGAR MENSUAL (COMPRAS)</h2>
                   <div className="flex items-center gap-2 mt-1">
-                    <p className="text-slate-500 text-xs">Cumplimiento y liquidación de deudas con proveedores de órdenes de compra.</p>
+                    <p className="text-slate-500 text-xs">Órdenes del mes y abonos aplicados hasta el final del período.</p>
                     <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-slate-50 border border-slate-200/60 text-slate-500 uppercase tracking-wider">
                       {formatPeriodLabel(desde, hasta)}
                     </span>
                   </div>
                 </div>
                 <div className="bg-rose-50/70 border border-rose-100/60 px-6 py-3.5 rounded-2xl text-right shrink-0">
-                  <span className="block text-[10px] font-bold text-rose-600 uppercase tracking-widest">Saldo por Pagar</span>
+                  <span className="block text-[10px] font-bold text-rose-600 uppercase tracking-widest">Pendiente de esas órdenes</span>
                   <span className="text-xl font-black text-rose-700 leading-tight mt-0.5 block">{fmt(pagarTotal)}</span>
                 </div>
               </div>
@@ -2618,13 +2604,13 @@ export function BalancesPage() {
                   </div>
                 </div>
 
-                {/* 2. Egresado (Abonado) */}
+                {/* 2. Abonado a las OC */}
                 <div className="p-4 rounded-2xl bg-slate-50/40 border border-slate-100 flex items-center gap-3">
                   <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-600 shrink-0">
                     <Inbox size={20} />
                   </div>
                   <div>
-                    <span className="block text-[9px] text-slate-400 font-extrabold uppercase tracking-widest">Egresado (Abonado)</span>
+                    <span className="block text-[9px] text-slate-400 font-extrabold uppercase tracking-widest">Abonado a las OC</span>
                     <span className="text-base font-black text-emerald-600 mt-0.5 block">{fmt(egrTotal)}</span>
                   </div>
                 </div>
@@ -2636,17 +2622,17 @@ export function BalancesPage() {
                   </div>
                   <div>
                     <span className="block text-[9px] text-slate-400 font-extrabold uppercase tracking-widest">Saldo Pendiente</span>
-                    <span className="text-base font-black text-rose-500 mt-0.5 block">{fmt(pendTotal)}</span>
+                    <span className="text-base font-black text-rose-500 mt-0.5 block">{fmt(pagarTotal)}</span>
                   </div>
                 </div>
 
-                {/* 4. Cumplimiento Promedio */}
+                {/* 4. Cumplimiento del mes */}
                 <div className="p-4 rounded-2xl bg-slate-50/40 border border-slate-100 flex items-center gap-3">
                   <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-600 shrink-0">
                     <CheckCircle2 size={20} />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <span className="block text-[9px] text-slate-400 font-extrabold uppercase tracking-widest">Cumplimiento Promedio</span>
+                    <span className="block text-[9px] text-slate-400 font-extrabold uppercase tracking-widest">Cumplimiento del mes</span>
                     <div className="flex items-center gap-2 mt-0.5">
                       <span className="text-base font-black text-emerald-600">{avgCumplimiento}%</span>
                       <div className="flex-1 bg-slate-100 h-1.5 rounded-full overflow-hidden">
@@ -2657,6 +2643,13 @@ export function BalancesPage() {
                 </div>
               </div>
 
+              {compras && <div className="text-sm text-slate-600 space-y-1">
+                <p>Durante el mes salieron <strong>{fmt(compras.comprasPagadas)}</strong> por compras. De ese total, {fmt(compras.deOtrasOrdenes)} corresponden a órdenes de otros meses.</p>
+                {compras.abonosAnuladas > 0 && <p>Abonos hasta el corte en órdenes anuladas del mes · {fmt(compras.abonosAnuladas)}. Se conservan los movimientos de caja y sus reembolsos.</p>}
+                {compras.saldosConservados > 0 && <p>Incluye deuda conservada en órdenes anuladas por {fmt(compras.saldosConservados)}.</p>}
+                {compras.excesoCompras > 0 && <p>Excedente de abonos sin compensar · {fmt(compras.excesoCompras)}.</p>}
+              </div>}
+              <h3 className="font-bold text-slate-800">Órdenes por mes de origen · Saldo al corte de {nombreMes}</h3>
               {/* Legends for Chart Series */}
               <div className="flex flex-wrap items-center justify-center gap-6 text-[10px] font-extrabold text-slate-500 uppercase tracking-widest pt-2">
                 <div className="flex items-center gap-2">
@@ -2665,7 +2658,7 @@ export function BalancesPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="w-3 h-3 rounded-full bg-emerald-500 shrink-0" />
-                  <span>Egresado (Abonado)</span>
+                  <span>Abonado a las OC</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="w-3 h-3 rounded-full bg-rose-500 shrink-0" />
@@ -2702,17 +2695,17 @@ export function BalancesPage() {
                         <span>Total comprometido (OC)</span>
                       </td>
                       {breakdownList.map(b => (
-                        <td key={b.label} className="py-3.5 px-2 font-semibold">${Math.round(b.comprometido).toLocaleString()}</td>
+                        <td key={b.label} className="py-3.5 px-2 font-semibold">{fmt(b.comprometido)}</td>
                       ))}
                     </tr>
 
                     <tr className="hover:bg-slate-50/50 transition-colors">
                       <td className="py-3.5 px-4 text-left font-extrabold text-[10px] uppercase tracking-wider text-slate-500 flex items-center gap-2">
                         <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
-                        <span>Egresado (Abonado)</span>
+                        <span>Abonado a las OC</span>
                       </td>
                       {breakdownList.map(b => (
-                        <td key={b.label} className="py-3.5 px-2 font-semibold text-emerald-600">${Math.round(b.egresado).toLocaleString()}</td>
+                        <td key={b.label} className="py-3.5 px-2 font-semibold text-emerald-600">{fmt(b.egresado)}</td>
                       ))}
                     </tr>
 
@@ -2722,7 +2715,7 @@ export function BalancesPage() {
                         <span>Saldo pendiente</span>
                       </td>
                       {breakdownList.map(b => (
-                        <td key={b.label} className="py-3.5 px-2 font-bold text-rose-500">${Math.round(b.pendiente).toLocaleString()}</td>
+                        <td key={b.label} className="py-3.5 px-2 font-bold text-rose-500">{fmt(b.pendiente)}</td>
                       ))}
                     </tr>
 

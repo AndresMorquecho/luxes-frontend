@@ -10,6 +10,23 @@ export function totalsForMonth(series, month) {
 }
 export const percentageChange = (current, previous) => previous === 0 ? null : (current - previous) / Math.abs(previous) * 100;
 export const formatBalanceMoney = value => Number(value || 0).toLocaleString('es-EC', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+// El desglose sustituye al grupo anterior y nunca se suma a él.
+export function cashCategories(egresos) {
+  return egresos?.desglose ?? egresos?.porTipo ?? {};
+}
+
+export function payrollDifferences(neto, n) {
+  const cents = value => Math.round(Number(value) * 100);
+  const diff = (value, ...parts) => (cents(value) - parts.reduce((s, v) => s + cents(v), 0)) / 100;
+  return {
+    neto: diff(neto, n.abonadoRol, n.pendiente, -n.excedente),
+    corte: diff(neto, n.abonadoAntes, n.abonadoEnPeriodo, n.pendienteCorte, -n.excedenteCorte),
+    caja: diff(n.pagosPeriodo, ...n.porMesRol.map(p => p.monto)),
+    vinculo: diff(n.deRolesPeriodo, n.abonadoEnPeriodo),
+  };
+}
+
 export function surveyPresentation(stats = {}) {
   const count = value => Number.isFinite(Number(value)) ? Math.max(0, Math.floor(Number(value))) : 0;
   const satVal = count(stats.satisfechos), neuVal = count(stats.neutros), incVal = count(stats.inconformes);
