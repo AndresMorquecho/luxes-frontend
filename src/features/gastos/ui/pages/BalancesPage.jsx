@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useBalancesReport } from '../../application/useBalancesReport';
 import { PayrollTiming } from './PayrollTiming';
-import { PayrollBalance, BalanceReview } from './PayrollBalance';
+import { PayrollBalance } from './PayrollBalance';
 import { cashCategories, monthRange, yearRange, surveyPresentation, formatBalanceMoney, percentageChange, totalsForMonth } from '../../application/balancePresentation';
 import {
   DollarSign,
@@ -1313,6 +1313,11 @@ export function BalancesPage() {
             <span className="bg-blue-50 text-blue-600 text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full border border-blue-100">
               Módulo Financiero
             </span>
+            {abierto && (
+              <span className="rounded-full bg-slate-100 text-slate-600 px-2.5 py-0.5 text-xs font-medium">
+                {desde > today ? 'Período futuro' : 'Mes en curso'}
+              </span>
+            )}
           </div>
           <h1 className="text-2xl font-black text-slate-800 tracking-tight">Balances de Gestión</h1>
           <p className="text-sm font-medium text-slate-500 mt-1">
@@ -1372,15 +1377,12 @@ export function BalancesPage() {
         })}
       </div>
 
-      {abierto && <p className="text-sm text-slate-600">{desde > today ? 'Período futuro' : 'Mes en curso'} · Las cifras son provisionales.</p>}
-      {['resumen', 'gastos', 'pagar'].includes(activeTab) && <BalanceReview revision={data?.revision} />}
-
       <div className="bg-slate-50/50 border border-slate-100 p-1 rounded-3xl">
 
         {activeTab === 'resumen' && (
           <div className="flex flex-col gap-6 p-4 animate-fadeIn">
             <section aria-label="Totales del período" className="space-y-3">
-              <h2 className="text-sm font-bold text-slate-700">{MONTH_FULL_NAMES[selectedHeaderMonth]} {periodo} · Solo este mes</h2>
+              <h2 className="text-sm font-bold text-slate-700">{nombreMes}</h2>
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 {[
                   ['Ventas con IVA', totalVentas], ['Dinero recibido', totalIngresos],
@@ -1391,9 +1393,9 @@ export function BalancesPage() {
               </div>
             </section>
             <PayrollTiming nomina={nomina} month={desde.slice(0, 7)} neto={gastosDevengados.porTipo?.['Nómina']}
-              provisional={abierto} onDetail={() => setActiveTab('gastos')} />
+              onDetail={() => setActiveTab('gastos')} />
             <details className="rounded-2xl border border-slate-200 bg-white p-4">
-              <summary className="cursor-pointer font-bold text-sm text-slate-800">Comparar los meses de {periodo} al centavo</summary>
+              <summary className="cursor-pointer font-bold text-sm text-slate-800">Comparativo mensual de {periodo}</summary>
               <p className="text-xs text-slate-500 mt-3">Las ventas incluyen IVA. El flujo se calcula con las entradas y salidas de cada mes. Selecciona un mes para ver su detalle.</p>
               <div className="overflow-x-auto">
                 <table className="w-full text-xs text-right tabular-nums whitespace-nowrap mt-3">

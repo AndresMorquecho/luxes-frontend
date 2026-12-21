@@ -14,7 +14,6 @@ export function PayrollBalance({ report, mes, abierto }) {
   if (!n?.porMesRol) return null;
   const neto = report.gastosDevengados.porTipo['Nómina'];
   const dif = payrollDifferences(neto, n);
-  const alerta = Object.values(dif).some(v => v !== 0) || n.conflictosCategoria || n.revisarCaja || n.sinFecha;
   return (
     <section aria-label="Conciliación de nómina" className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-6 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -54,41 +53,21 @@ export function PayrollBalance({ report, mes, abierto }) {
             {n.anticipos !== 0 && <Linea label="Anticipos por separado" value={n.anticipos} />}
           </dl>
           <p className="mt-2 text-xs leading-relaxed text-slate-500">Cada salida se cuenta una sola vez, en el mes de pago. Los anticipos registrados como abonos ya forman parte de su rol.</p>
-          {n.sinAdjunto > 0 && <p className="mt-2 text-xs text-amber-800">Abonos sin adjunto · {n.sinAdjunto} por un total de {fmt(n.montoSinAdjunto)}.</p>}
         </div>
       </div>
-      {n.rolesPorRevisar > 0 && <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-950">
-        Revisar {n.rolesPorRevisar} {n.rolesPorRevisar === 1 ? 'rol' : 'roles'} en Nómina antes de pagar.
-        {n.pendienteMarcadoPagado > 0 && <> Del pendiente, {fmt(n.pendienteMarcadoPagado)} figuran en roles marcados como pagados.</>}
-        {n.excedente > 0 && <> Los excedentes de otros roles se mantienen separados.</>}
-      </p>}
-      {n.avisos?.length > 0 && <details className="rounded-xl border border-amber-200 px-3 py-2 text-xs text-amber-950">
-        <summary className="cursor-pointer font-semibold">Confirmar con caja · Abonos incluidos en los totales</summary>
-        <ul className="mt-2 space-y-1">
-          {n.avisos.map((a, i) => <li key={i}>{a.fecha.split('-').reverse().join('/')} · {a.motivo} {fmt(a.monto)}</li>)}
-        </ul>
-        <p className="mt-2">Verificar los comprobantes antes de cambiar una categoría o anular un pago.</p>
-      </details>}
-      {Boolean(alerta) && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-xs text-rose-900">
-        Verificar fechas, categorías e importes de los abonos y sus asientos de caja.
-        {dif.vinculo !== 0 && <> Diferencia de caja frente a abonos del mes {fmt(dif.vinculo)}.</>}
-        {n.conflictosCategoria > 0 && <> Gastos vinculados con otra categoría · {n.conflictosCategoria}.</>}
-        {n.revisarCaja > 0 && <> Movimientos sin asiento coincidente · {n.revisarCaja}.</>}
-      </p>}
+      {n.pendienteMarcadoPagado > 0 && (
+        <p className="text-xs text-slate-600">
+          Del saldo pendiente, {fmt(n.pendienteMarcadoPagado)} corresponden a roles con estado «Pagado».
+        </p>
+      )}
+      {Object.values(dif).some(v => v !== 0) && (
+        <dl className="border-t border-slate-200 pt-2 text-xs">
+          {dif.neto !== 0 && <Linea label="Diferencia al conciliar la nómina neta" value={dif.neto} />}
+          {dif.corte !== 0 && <Linea label="Diferencia al cierre del período" value={dif.corte} />}
+          {dif.caja !== 0 && <Linea label="Diferencia entre caja y desglose por rol" value={dif.caja} />}
+          {dif.vinculo !== 0 && <Linea label="Diferencia entre caja y abonos de los roles del mes" value={dif.vinculo} />}
+        </dl>
+      )}
     </section>
   );
-}
-
-export function BalanceReview({ revision }) {
-  if (!revision) return null;
-  const { conceptos, referencias, cheques } = revision;
-  if (!conceptos.length && !referencias.length && !cheques.length) return null;
-  return <details className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
-    <summary className="font-bold cursor-pointer">Movimientos por revisar · Se conservan los importes registrados</summary>
-    <ul className="mt-3 space-y-2 list-disc pl-4">
-      {conceptos.map((c, i) => <li key={i}>{c.fecha.split('-').reverse().join('/')} · {c.grupo} · {fmt(c.monto)} · {c.motivo}</li>)}
-      {referencias.map(ids => <li key={ids.join()}>Misma referencia de factura y proveedor · {ids.join(', ')}. Confirmar si son cuotas.</li>)}
-      {cheques.length > 0 && <li>Los cheques procesados superan los abonos registrados en {cheques.join(', ')}. Caja toma los abonos.</li>}
-    </ul>
-  </details>;
 }

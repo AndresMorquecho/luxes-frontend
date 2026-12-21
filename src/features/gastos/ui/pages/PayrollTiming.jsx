@@ -53,8 +53,6 @@ export function PayrollTiming({ nomina, month, neto, onDetail, provisional }) {
       </div>
       <p className="text-xs text-slate-500 mt-3">Cada pago cuenta una vez en caja, en el mes en que salió el dinero.
         {nomina.anticipos > 0 && ' El total con anticipos ya incluye los pagos de nómina.'}
-        {month && nomina.rolesPorRevisar > 0 && <span className="font-medium text-amber-800"> Hay diferencias por revisar en Nómina antes de pagar.</span>}
-        {(nomina.revisarCaja > 0 || nomina.conflictosCategoria > 0) && <span className="font-medium text-amber-800"> Verifica los abonos y sus asientos en Balances.</span>}
       </p>
     </section>
   );

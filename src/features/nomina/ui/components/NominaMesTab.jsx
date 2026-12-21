@@ -19,7 +19,7 @@ const formatUSD = (val) =>
   new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' }).format(val ?? 0);
 
 const ESTADO_BADGE = {
-  REVISAR:       { label: 'Revisar', cls: 'bg-orange-50 text-orange-800 border-orange-300' },
+  REVISAR:       { label: 'Con saldo', cls: 'bg-indigo-50 text-indigo-800 border-indigo-200' },
   PENDIENTE:     { label: 'Pendiente',   cls: 'bg-slate-100 text-slate-600 border-slate-200' },
   ABONO_PARCIAL: { label: 'Abono Parcial', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
   PAGADO:        { label: 'Pagado',      cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
@@ -2254,7 +2254,7 @@ const QuincenaTable = ({
                     <span
                       className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border ${badge.cls}`}
                     >
-                      {badge.label}
+                      {ep === 'REVISAR' && cp.excedente > 0 ? 'Excedente' : badge.label}
                     </span>
                   </td>
 
@@ -2358,7 +2358,7 @@ const QuincenaTable = ({
                   </span>
                 </div>
                 <span className={`inline-flex items-center px-2 py-0.5 rounded-lg font-bold text-[9px] uppercase border shrink-0 ${badge.cls}`}>
-                  {badge.label}
+                  {ep === 'REVISAR' && cp.excedente > 0 ? 'Excedente' : badge.label}
                 </span>
               </div>
 
@@ -3122,13 +3122,13 @@ export const NominaMesTab = () => {
         <p className="text-xs text-slate-600">Los totales incluyen roles históricos ocultos. Activa «Incluir dados de baja» para verlos.</p>
       )}
       {revisar.length > 0 && (
-        <details className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+        <details className="rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-700">
           <summary className="cursor-pointer font-semibold">
-            Revisar {revisar.length} {revisar.length === 1 ? 'rol' : 'roles'} antes de pagar
-            {pagadosConSaldo > 0 && ' · ' + formatUSD(pagadosConSaldo) + ' del pendiente figura en roles marcados como pagados'}
-            {excedente > 0 && ' · ' + formatUSD(excedente) + ' por encima del neto'}
+            Detalle de saldos y excedentes · {revisar.length} {revisar.length === 1 ? 'rol' : 'roles'}
+            {pagadosConSaldo > 0 && ' · ' + formatUSD(pagadosConSaldo) + ' pendientes en roles con estado «Pagado»'}
+            {excedente > 0 && ' · ' + formatUSD(excedente) + ' de excedente'}
           </summary>
-          <p className="my-2">Cada saldo se calcula por colaborador y quincena. Los excedentes se muestran por separado. Comprueba los abonos en el historial.</p>
+          <p className="my-2">Cada saldo se calcula por colaborador y quincena. El historial de cada rol muestra los abonos registrados.</p>
           <ul className="space-y-1">
             {revisar.map(({ emp, cp, raw }) => (
               <li key={emp.id + raw.fechaInicio}>
