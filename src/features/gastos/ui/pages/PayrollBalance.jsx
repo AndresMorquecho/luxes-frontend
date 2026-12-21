@@ -32,11 +32,15 @@ export function PayrollBalance({ report, mes, abierto }) {
           <h4 className="text-xs font-bold text-blue-700 uppercase tracking-wide mb-1">Roles del mes</h4>
           <dl>
             <Linea label="Nómina neta" value={neto} />
-            {n.abonadoAntes !== 0 && <Linea label="Abonado antes del mes" value={n.abonadoAntes} />}
+            {n.otrosMeses?.filter(g => g.mes < report.periodo.desde.slice(0, 7)).map(g =>
+              <Linea key={g.mes} label={'Abonado en ' + mesRol(g.mes)} value={g.monto} />)}
+            {!n.otrosMeses?.length && n.abonadoAntes !== 0 && <Linea label="Abonado antes del mes" value={n.abonadoAntes} />}
             <Linea label="Abonado en el mes" value={n.abonadoEnPeriodo} />
             {!abierto && <Linea label="Pendiente al cierre" value={n.pendienteCorte} strong />}
             {!abierto && n.excedenteCorte !== 0 && <Linea label="Excedente al cierre" value={n.excedenteCorte} />}
-            {n.abonadoDespues !== 0 && <Linea label="Abonado después del cierre" value={n.abonadoDespues} />}
+            {n.otrosMeses?.filter(g => g.mes > report.periodo.hasta.slice(0, 7)).map(g =>
+              <Linea key={g.mes} label={'Abonado después del cierre en ' + mesRol(g.mes)} value={g.monto} />)}
+            {!n.otrosMeses?.length && n.abonadoDespues !== 0 && <Linea label="Abonado después del cierre" value={n.abonadoDespues} />}
             {n.sinFecha !== 0 && <Linea label="Abonos sin fecha válida" value={n.sinFecha} />}
             <Linea label="Total abonado al rol" value={n.abonadoRol} strong />
             {n.excedente !== 0 && <Linea label="Excedente sin compensar" value={n.excedente} />}

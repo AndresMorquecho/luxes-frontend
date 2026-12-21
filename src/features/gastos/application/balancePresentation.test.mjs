@@ -1,6 +1,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { payrollDifferences, cashCategories, monthRange, surveyPresentation, percentageChange, totalsForMonth } from './balancePresentation.js';
+import { dashboardRange, payrollTiming, payrollDifferences, cashCategories, monthRange, surveyPresentation, percentageChange, totalsForMonth } from './balancePresentation.js';
+
+test('desglose solo cuando hay cruces, incluidos los abonos posteriores', () => {
+  const n = { porMesRol: [{mes:'2026-09',monto:20}], anticipos:5 };
+  assert.equal(payrollTiming(n,'2026-09'),null);
+  assert.equal(payrollTiming(undefined,'2026-09'),null);
+  const outside = [{mes:'2026-10',monto:2.01}];
+  assert.deepEqual(payrollTiming({...n,otrosMeses:outside},'2026-09').outside,outside);
+  assert.equal(payrollTiming(n,'2026-10').otherRoles,20);
+  const cruces = [{pago:'2026-09',rol:'2026-09',monto:40},{pago:'2026-10',rol:'2026-09',monto:10}];
+  assert.equal(payrollTiming({...n,cruces},null).otherRoles,10);
+});
+test('rangos inclusivos de Ecuador y mes seleccionado', () => {
+  assert.deepEqual(dashboardRange('7dias','','2027-01-01'),{desde:'2026-12-26',hasta:'2027-01-01'});
+  assert.deepEqual(dashboardRange('30dias','','2026-12-20'),{desde:'2026-11-21',hasta:'2026-12-20'});
+  assert.deepEqual(dashboardRange('mes','2026-11','2026-12-20'),{desde:'2026-11-01',hasta:'2026-11-30'});
+  assert.deepEqual(dashboardRange('mes','2026-12','2026-12-20'),{desde:'2026-12-01',hasta:'2026-12-20'});
+});
 
 test('los abonos de otros meses no se suman de nuevo a la caja', () => {
   const n = { abonadoRol:99, pendiente:3, excedente:2, abonadoAntes:0, abonadoEnPeriodo:50,

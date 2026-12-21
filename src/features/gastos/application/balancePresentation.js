@@ -27,6 +27,30 @@ export function payrollDifferences(neto, n) {
   };
 }
 
+
+export function dashboardRange(range, month, today) {
+  if (range === 'mes') {
+    const [year, number] = month.split('-').map(Number);
+    const { desde, hasta } = monthRange(year, number - 1);
+    return { desde, hasta: hasta > today ? today : hasta };
+  }
+  const date = new Date(today + 'T00:00:00Z');
+  date.setUTCDate(date.getUTCDate() - (range === '7dias' ? 6 : 29));
+  return { desde: date.toISOString().slice(0, 10), hasta: today };
+}
+
+export function payrollTiming(nomina, month) {
+  if (!nomina?.porMesRol) return null;
+  const groups = month
+    ? nomina.porMesRol.map(g => ({ pago: month, rol: g.mes, monto: g.monto }))
+    : nomina.cruces ?? [];
+  const outside = month ? nomina.otrosMeses ?? [] : [];
+  const crossed = groups.filter(g => g.rol && g.pago !== g.rol);
+  if (!crossed.length && !outside.length) return null;
+  const otherRoles = crossed.reduce((s, g) => s + Math.round(g.monto * 100), 0) / 100;
+  return { groups, outside, otherRoles };
+}
+
 export function surveyPresentation(stats = {}) {
   const count = value => Number.isFinite(Number(value)) ? Math.max(0, Math.floor(Number(value))) : 0;
   const satVal = count(stats.satisfechos), neuVal = count(stats.neutros), incVal = count(stats.inconformes);

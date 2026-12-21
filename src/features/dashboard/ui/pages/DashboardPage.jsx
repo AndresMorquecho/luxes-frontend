@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getDashboardSummary } from '../../../gastos/application/gastosService';
-import { toast } from '../../../../shared/ui/components/Toast.jsx';
+import { dashboardRange, formatBalanceMoney as formatUSD } from '../../../gastos/application/balancePresentation';
+import { PayrollTiming } from '../../../gastos/ui/pages/PayrollTiming';
 import { PersonInitialsAvatar } from '../../../../shared/ui/components/PersonInitialsAvatar.jsx';
 import { 
   DollarSign, 
@@ -9,11 +10,10 @@ import {
   ArrowDownRight, 
   FileText, 
   Layers, 
-  ChevronRight,
-  Calendar
+  ChevronRight
 } from 'lucide-react';
 
-const formatUSD = (val) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(val);
+const egresoColors = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#64748b', '#0e7490', '#db2777', '#65a30d', '#4f46e5', '#854d0e', '#0f766e'];
 
 const FASE_LABELS = {
   COTIZACION: 'Cotización',
@@ -89,7 +89,7 @@ function FlujoCajaChart({ dailyData }) {
   const range = maxVal - minVal || 1;
   
   const getX = (index) => {
-    return padding.left + (index / (dailyData.length - 1)) * (width - padding.left - padding.right);
+    return padding.left + (index / Math.max(dailyData.length - 1, 1)) * (width - padding.left - padding.right);
   };
   
   const getY = (val) => {
@@ -140,7 +140,7 @@ function FlujoCajaChart({ dailyData }) {
             textAnchor="end" 
             className="text-[9px] fill-slate-400 font-bold"
           >
-            {formatUSD(tick).replace('.00', '')}
+            {formatUSD(tick).replace(/,00$/, '')}
           </text>
         </g>
       ))}
@@ -160,10 +160,10 @@ function FlujoCajaChart({ dailyData }) {
       
       {/* Date Labels (Start and End) */}
       <text x={padding.left} y={height - 5} className="text-[9px] fill-slate-400 font-bold">
-        {new Date(dailyData[0].fecha).toLocaleDateString('es-EC', { day: '2-digit', month: 'short' })}
+        {new Date(dailyData[0].fecha).toLocaleDateString('es-EC', { day: '2-digit', month: 'short', timeZone: 'UTC' })}
       </text>
       <text x={width - padding.right} y={height - 5} textAnchor="end" className="text-[9px] fill-slate-400 font-bold">
-        {new Date(dailyData[dailyData.length - 1].fecha).toLocaleDateString('es-EC', { day: '2-digit', month: 'short' })}
+        {new Date(dailyData[dailyData.length - 1].fecha).toLocaleDateString('es-EC', { day: '2-digit', month: 'short', timeZone: 'UTC' })}
       </text>
       
       {/* Paths */}
@@ -180,7 +180,7 @@ function DonutEgresos({ data, total }) {
   const circ = 2 * Math.PI * r; // ~226.19
   
   let accumulatedOffset = 0;
-  const colors = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#64748b'];
+  const colors = egresoColors;
   
   const slices = data.map((item, idx) => {
     const strokeLength = (item.valor / (total || 1)) * circ;
@@ -225,50 +225,36 @@ function DonutEgresos({ data, total }) {
 
 export default function DashboardPage() {
   const navigate = useNavigate();
-  const [rango, setRango] = useState('mes'); // '7dias', '30dias', 'mes'
-  const [summary, setSummary] = useState(null);
-  const [loading, setLoading] = useState(true);
-
-  const getDatesForRange = (range) => {
-    const hasta = new Date();
-    const desde = new Date();
-
-    if (range === '7dias') {
-      desde.setDate(desde.getDate() - 7);
-      desde.setHours(0, 0, 0, 0);
-    } else if (range === '30dias') {
-      desde.setDate(desde.getDate() - 30);
-      desde.setHours(0, 0, 0, 0);
-    } else {
-      // mes (comienzo del mes actual)
-      desde.setDate(1);
-      desde.setHours(0, 0, 0, 0);
-    }
-
-    return {
-      desde: desde.toISOString().split('T')[0],
-      hasta: hasta.toISOString().split('T')[0]
-    };
-  };
-
-  const loadData = async (rangeType) => {
-    setLoading(true);
-    try {
-      const { desde, hasta } = getDatesForRange(rangeType);
-      const data = await getDashboardSummary(desde, hasta);
-      setSummary(data);
-    } catch (err) {
-      toast.error('Error al cargar el resumen del dashboard: ' + err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Guayaquil' });
+  const thisMonth = today.slice(0, 7);
+  const [rango, setRango] = useState('mes');
+  const [month, setMonth] = useState(thisMonth);
+  const [result, setResult] = useState(null);
+  const [retry, setRetry] = useState(0);
+  const { desde, hasta } = dashboardRange(rango, month, today);
+  const key = desde + '/' + hasta + '/' + retry;
+  const current = result?.key === key ? result : null;
+  const summary = current?.data;
+  const label = new Intl.DateTimeFormat('es-EC', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+    .format(new Date(month + '-01T00:00:00Z'));
 
   useEffect(() => {
-    loadData(rango);
-  }, [rango]);
+    let active = true;
+    getDashboardSummary(desde, hasta).then(
+      data => { if (active) setResult({ key, data }); },
+      () => { if (active) setResult({ key, error: true }); },
+    );
+    return () => { active = false; };
+  }, [desde, hasta, key]);
 
-  if (loading || !summary) {
+  if (current?.error) {
+    return <div role="alert" className="p-6 text-sm text-slate-800">
+      No se pudo cargar el período seleccionado.
+      <button type="button" className="ml-3 font-bold text-indigo-700" onClick={() => setRetry(v => v + 1)}>Reintentar</button>
+    </div>;
+  }
+
+  if (!summary) {
     return (
       <div className="flex flex-col items-center justify-center h-[50vh] gap-3">
         <div className="w-8 h-8 rounded-full border-2 border-slate-200 border-t-slate-800 animate-spin" />
@@ -303,9 +289,6 @@ export default function DashboardPage() {
   const widthIngPct = (kpi.ingresos / maxCajaVal) * 100;
   const widthEgrPct = (kpi.egresos / maxCajaVal) * 100;
 
-  // Colores para las categorías de egresos
-  const egresoColors = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#64748b'];
-
   const getColaboradorBadgeClass = (rol) => {
     const r = (rol || '').toLowerCase();
     if (r === 'taller') return 'bg-blue-50 text-blue-700 border-blue-100';
@@ -314,6 +297,7 @@ export default function DashboardPage() {
   };
 
   const getTrendText = (val) => {
+    if (val == null) return 'Sin base de comparación';
     if (val > 0) return `▲ ${val}% vs anterior`;
     if (val < 0) return `▼ ${Math.abs(val)}% vs anterior`;
     return `─ 0% vs anterior`;
@@ -389,22 +373,27 @@ export default function DashboardPage() {
           </p>
         </div>
 
-        {/* Range Toggles & Calendar */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200/40 shrink-0">
-            <button onClick={() => setRango('7dias')} className={`segment-btn cursor-pointer ${rango === '7dias' ? 'active' : ''}`}>
-              7 días
-            </button>
-            <button onClick={() => setRango('30dias')} className={`segment-btn cursor-pointer ${rango === '30dias' ? 'active' : ''}`}>
-              30 días
-            </button>
-            <button onClick={() => setRango('mes')} className={`segment-btn cursor-pointer ${rango === 'mes' ? 'active' : ''}`}>
-              Último mes
-            </button>
+        {/* Períodos según el calendario de Ecuador */}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200/40">
+            {[['7dias', '7 días'], ['30dias', '30 días'], ['mes', 'Este mes']].map(([id, texto]) => {
+              const selected = rango === id && (id !== 'mes' || month === thisMonth);
+              return <button key={id} type="button" aria-pressed={selected}
+                onClick={() => { setRango(id); if (id === 'mes') setMonth(thisMonth); }}
+                className={`segment-btn cursor-pointer ${selected ? 'active' : ''}`}>{texto}</button>;
+            })}
           </div>
-          <button className="p-2 bg-white border border-slate-200/80 hover:bg-slate-50 text-slate-500 rounded-xl cursor-pointer shadow-sm transition-colors">
-            <Calendar size={15} />
-          </button>
+          <label className="inline-flex items-center gap-2 text-xs text-slate-700 bg-white border border-slate-200 rounded-xl px-3 py-2">
+            <input aria-label="Mes del dashboard" type="month" min="2023-01" max={thisMonth}
+              className="font-semibold w-40" value={rango === 'mes' ? month : ''}
+              onChange={e => {
+                const value = e.target.value;
+                if (value && e.target.validity.valid && /^\d{4}-(0[1-9]|1[0-2])$/.test(value)) {
+                  setMonth(value);
+                  setRango('mes');
+                }
+              }} />
+          </label>
         </div>
       </div>
 
@@ -418,12 +407,12 @@ export default function DashboardPage() {
               <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider flex items-center gap-1">
                 <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full inline-block" /> Balance Neto
               </span>
-              <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-3 currency-val">
+              <h3 className="text-xl sm:text-2xl lg:text-xl font-black text-slate-900 tracking-tight mt-3 currency-val">
                 {formatUSD(kpi.balance)}
               </h3>
-              <p className="text-[10px] font-bold text-slate-450 mt-1">Saldo neto en caja</p>
+              <p className="text-[10px] font-bold text-slate-450 mt-1">Flujo neto de caja</p>
             </div>
-            <div className="pt-2">
+            <div className="pt-2 lg:hidden 2xl:block">
               <Sparkline data={sparklineBalance} color="#8b5cf6" />
             </div>
           </div>
@@ -441,12 +430,12 @@ export default function DashboardPage() {
               <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider flex items-center gap-1">
                 <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full inline-block" /> Ingresos
               </span>
-              <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-3 currency-val">
+              <h3 className="text-xl sm:text-2xl lg:text-xl font-black text-slate-900 tracking-tight mt-3 currency-val">
                 {formatUSD(kpi.ingresos)}
               </h3>
-              <p className="text-[10px] font-bold text-slate-455 mt-1">Cobros reales liquidados</p>
+              <p className="text-[10px] font-bold text-slate-455 mt-1">Cobros y otros ingresos</p>
             </div>
-            <div className="pt-2">
+            <div className="pt-2 lg:hidden 2xl:block">
               <Sparkline data={sparklineIngresos} color="#10b981" />
             </div>
           </div>
@@ -464,12 +453,12 @@ export default function DashboardPage() {
               <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider flex items-center gap-1">
                 <span className="w-1.5 h-1.5 bg-rose-500 rounded-full inline-block" /> Egresos
               </span>
-              <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-3 currency-val">
+              <h3 className="text-xl sm:text-2xl lg:text-xl font-black text-slate-900 tracking-tight mt-3 currency-val">
                 {formatUSD(kpi.egresos)}
               </h3>
-              <p className="text-[10px] font-bold text-slate-455 mt-1">Gastos y compras pagados</p>
+              <p className="text-[10px] font-bold text-slate-455 mt-1">Incluye nómina y compras pagadas</p>
             </div>
-            <div className="pt-2">
+            <div className="pt-2 lg:hidden 2xl:block">
               <Sparkline data={sparklineEgresos} color="#ef4444" />
             </div>
           </div>
@@ -487,20 +476,20 @@ export default function DashboardPage() {
               <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider flex items-center gap-1">
                 <span className="w-1.5 h-1.5 bg-amber-500 rounded-full inline-block" /> Por Cobrar
               </span>
-              <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-3 currency-val">
+              <h3 className="text-xl sm:text-2xl lg:text-xl font-black text-slate-900 tracking-tight mt-3 currency-val">
                 {formatUSD(kpi.totalProformasPendienteCobro)}
               </h3>
-              <p className="text-[10px] font-bold text-slate-455 mt-1">Saldo de proformas aprobadas</p>
+              <p className="text-[10px] font-bold text-slate-455 mt-1">Saldo actual de proformas aprobadas</p>
             </div>
-            <div className="pt-2">
+            <div className="pt-2 lg:hidden 2xl:block">
               <svg width="60" height="24" className="overflow-visible">
                 <line x1="0" y1="12" x2="60" y2="12" stroke="#cbd5e1" strokeWidth="1" strokeDasharray="2 2" />
               </svg>
             </div>
           </div>
           <div className="border-t border-slate-50 mt-4 pt-3">
-            <span className={`text-[10px] font-bold flex items-center gap-1 ${kpi.changeProformasPendienteCobro >= 0 ? 'text-slate-500' : 'text-rose-500'}`}>
-              {getTrendText(kpi.changeProformasPendienteCobro)}
+            <span className="text-[10px] font-bold text-slate-500">
+              Pendiente de cobro · fuera de caja
             </span>
           </div>
         </div>
@@ -512,23 +501,29 @@ export default function DashboardPage() {
               <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider flex items-center gap-1">
                 <span className="w-1.5 h-1.5 bg-violet-500 rounded-full inline-block" /> Cuentas por Pagar
               </span>
-              <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-3 currency-val">
+              <h3 className="text-xl sm:text-2xl lg:text-xl font-black text-slate-900 tracking-tight mt-3 currency-val">
                 {formatUSD(kpi.totalCxPPendientes)}
               </h3>
-              <p className="text-[10px] font-bold text-slate-455 mt-1">Saldos de OC's pendientes</p>
+              <p className="text-[10px] font-bold text-slate-455 mt-1">Saldo actual de órdenes de compra</p>
             </div>
-            <div className="pt-2">
+            <div className="pt-2 lg:hidden 2xl:block">
               <svg width="60" height="24" className="overflow-visible">
                 <line x1="0" y1="12" x2="60" y2="12" stroke="#cbd5e1" strokeWidth="1" strokeDasharray="2 2" />
               </svg>
             </div>
           </div>
           <div className="border-t border-slate-50 mt-4 pt-3">
-            <span className={`text-[10px] font-bold flex items-center gap-1 ${kpi.changeCxPPendientes >= 0 ? 'text-violet-600' : 'text-emerald-600'}`}>
-              {getTrendText(kpi.changeCxPPendientes)}
+            <span className="text-[10px] font-bold text-slate-500">
+              Pendiente de pago · fuera de caja
             </span>
           </div>
         </div>
+      </div>
+
+      <div className="empty:hidden mb-6">
+        <PayrollTiming nomina={summary.nomina} neto={summary.nomina?.neto}
+          month={rango === 'mes' ? month : null} provisional={month === thisMonth}
+          onDetail={() => navigate('/balances?mes=' + month + '&vista=gastos')} />
       </div>
 
       {/* Row 2: Flujo de Caja (Line Chart), Distribución de Egresos (Donut Chart), Carga de Trabajo */}
@@ -540,7 +535,7 @@ export default function DashboardPage() {
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-xs font-black text-slate-900 uppercase tracking-tight">Flujo de Caja</h3>
               <span className="text-[10px] font-bold text-slate-450 bg-slate-50 rounded px-2 py-0.5 border border-slate-200/50">
-                {rango === '7dias' ? 'Últimos 7 días' : rango === '30dias' ? 'Últimos 30 días' : 'Último mes'}
+                {rango === '7dias' ? 'Últimos 7 días' : rango === '30dias' ? 'Últimos 30 días' : label}
               </span>
             </div>
             <div className="flex items-center gap-4 mt-4 text-[10px] font-bold text-slate-500">
@@ -562,18 +557,18 @@ export default function DashboardPage() {
               <h3 className="text-xs font-black text-slate-900 uppercase tracking-tight">Distribución de Egresos</h3>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-col sm:flex-row lg:flex-col items-center gap-3">
               <DonutEgresos data={egresosDistribucion} total={kpi.egresos} />
               
-              <div className="flex-1 space-y-1.5 max-h-[140px] overflow-y-auto thin-scrollbar pl-1">
-                {egresosDistribucion.slice(0, 5).map((eg, idx) => (
+              <div className="w-full space-y-1.5 max-h-[180px] overflow-y-auto thin-scrollbar pr-1">
+                {egresosDistribucion.map((eg, idx) => (
                   <div key={eg.categoria} className="flex flex-col text-[10px]">
                     <div className="flex items-center justify-between font-bold text-slate-700">
-                      <span className="flex items-center gap-1 truncate max-w-[70px]">
+                      <span className="flex items-center gap-1 min-w-0 mr-2">
                         <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: egresoColors[idx % egresoColors.length] }} />
-                        <span className="truncate">{eg.categoria}</span>
+                        <span>{eg.categoria}</span>
                       </span>
-                      <span className="currency-val text-slate-900">{formatUSD(eg.valor).replace('.00', '')}</span>
+                      <span className="currency-val text-slate-900">{formatUSD(eg.valor)}</span>
                     </div>
                     <span className="text-[8px] text-slate-400 ml-2.5 font-bold">{eg.porcentaje}%</span>
                   </div>
@@ -867,7 +862,7 @@ export default function DashboardPage() {
                     {recentMovements.slice(0, 4).map(m => (
                       <tr key={m.id + m.origen} className="hover:bg-slate-50/40 transition-colors">
                         <td className="py-3 text-slate-400 font-bold">
-                          {new Date(m.fecha).toLocaleDateString('es-EC', { day: '2-digit', month: 'short' }).replace('.', '')}
+                          {new Date(m.dia || m.fecha).toLocaleDateString('es-EC', { day: '2-digit', month: 'short', timeZone: 'UTC' }).replace('.', '')}
                         </td>
                         <td className="py-3 pr-2 text-slate-800 font-extrabold max-w-[150px] truncate">
                           {m.descripcion}

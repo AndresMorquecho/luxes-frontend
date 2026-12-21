@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useBalancesReport } from '../../application/useBalancesReport';
+import { PayrollTiming } from './PayrollTiming';
 import { PayrollBalance, BalanceReview } from './PayrollBalance';
 import { cashCategories, monthRange, yearRange, surveyPresentation, formatBalanceMoney, percentageChange, totalsForMonth } from '../../application/balancePresentation';
 import {
@@ -1172,17 +1173,21 @@ export function BalancesPage() {
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Guayaquil' });
   const currentYear = Number(today.slice(0, 4));
   const years = Array.from({ length: Math.max(2026, currentYear) - 2022 }, (_, i) => Math.max(2026, currentYear) - i);
-  const [periodo, setPeriodo] = useState(String(currentYear));
-  const [selectedHeaderMonth, setSelectedHeaderMonth] = useState(MONTHS_LIST[Number(today.slice(5, 7)) - 1]);
-  const [activeTab, setActiveTab] = useState('resumen');
+  const params = new URLSearchParams(window.location.search);
+  const requested = params.get('mes') ?? '';
+  const initial = /^\d{4}-(0[1-9]|1[0-2])$/.test(requested) && years.includes(Number(requested.slice(0, 4)))
+    ? requested : today.slice(0, 7);
+  const [periodo, setPeriodo] = useState(initial.slice(0, 4));
+  const [selectedHeaderMonth, setSelectedHeaderMonth] = useState(MONTHS_LIST[Number(initial.slice(5)) - 1]);
+  const [activeTab, setActiveTab] = useState(params.get('vista') === 'gastos' ? 'gastos' : 'resumen');
   const monthIndex = MONTHS_LIST.indexOf(selectedHeaderMonth);
   const { desde, hasta } = monthRange(periodo, monthIndex);
   const abierto = hasta > today;
   const nombreMes = MONTH_FULL_NAMES[selectedHeaderMonth] + ' ' + periodo;
   const flujoYear = Number(periodo);
   const facturacionYear = Number(periodo);
-  const [ventasMesYear, setVentasMesYear] = useState(currentYear);
-  const [cobrarYear, setCobrarYear] = useState(currentYear);
+  const [ventasMesYear, setVentasMesYear] = useState(Number(periodo));
+  const [cobrarYear, setCobrarYear] = useState(Number(periodo));
   const changeYear = year => {
     setPeriodo(year);
     setVentasMesYear(Number(year)); setCobrarYear(Number(year));
@@ -1385,6 +1390,8 @@ export function BalancesPage() {
                 </div>)}
               </div>
             </section>
+            <PayrollTiming nomina={nomina} month={desde.slice(0, 7)} neto={gastosDevengados.porTipo?.['Nómina']}
+              provisional={abierto} onDetail={() => setActiveTab('gastos')} />
             <details className="rounded-2xl border border-slate-200 bg-white p-4">
               <summary className="cursor-pointer font-bold text-sm text-slate-800">Comparar los meses de {periodo} al centavo</summary>
               <p className="text-xs text-slate-500 mt-3">Las ventas incluyen IVA. El flujo se calcula con las entradas y salidas de cada mes. Selecciona un mes para ver su detalle.</p>
