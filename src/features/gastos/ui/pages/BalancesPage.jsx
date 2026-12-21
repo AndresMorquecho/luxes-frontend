@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useBalancesReport } from '../../application/useBalancesReport';
+import { CashBreakdown } from './CashBreakdown';
 import { PayrollTiming } from './PayrollTiming';
 import { PayrollBalance } from './PayrollBalance';
 import { cashCategories, monthRange, yearRange, surveyPresentation, formatBalanceMoney, percentageChange, totalsForMonth } from '../../application/balancePresentation';
@@ -1385,13 +1386,14 @@ export function BalancesPage() {
               <h2 className="text-sm font-bold text-slate-700">{nombreMes}</h2>
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 {[
-                  ['Ventas con IVA', totalVentas], ['Dinero recibido', totalIngresos],
+                  ['Ventas con IVA', totalVentas], ['Entradas de caja', totalIngresos],
                   ['Egresos realizados', totalEgresos], ['Flujo neto del período', totalIngresos - totalEgresos],
                 ].map(([label, value]) => <div key={label} className="rounded-2xl border border-slate-200 bg-white p-4">
                   <p className="text-xs text-slate-500">{label}</p><p className="mt-2 text-lg font-bold text-slate-800">{fmt(value)}</p>
                 </div>)}
               </div>
             </section>
+            <CashBreakdown data={data?.movimientosCaja} />
             <PayrollTiming nomina={nomina} month={desde.slice(0, 7)} neto={gastosDevengados.porTipo?.['Nómina']}
               onDetail={() => setActiveTab('gastos')} />
             <details className="rounded-2xl border border-slate-200 bg-white p-4">
@@ -1680,7 +1682,10 @@ export function BalancesPage() {
                   title="Ingresos por método de pago"
                   subtitle="Dinero recibido en el mes, incluidos cobros de ventas anteriores"
                   centerText="Total"
-                  footerText={`Cobros de ventas: ${fmt(activeWeekly.ingresosDetalle?.cobrosVentas)} · Otros ingresos: ${fmt(activeWeekly.ingresosDetalle?.otrosIngresos)}`}
+                  footerText={Object.entries(activeWeekly.ingresosDetalle ?? {}).map(([key, value]) => {
+                    const label = key === 'cobrosVentas' ? 'Cobros de ventas' : key === 'otrosIngresos' ? 'Otros ingresos' : key;
+                    return label + ' ' + fmt(value);
+                  }).join(' · ')}
                   type="metodo"
                   periodLabel={`${MONTH_FULL_NAMES[selectedHeaderMonth]} ${desde.split('-')[0]}`}
                 />
@@ -2155,6 +2160,7 @@ export function BalancesPage() {
 
           return (
             <div className="space-y-6 p-4 animate-fadeIn">
+              <CashBreakdown data={activeG.movimientosCaja} />
               <PayrollBalance report={activeG} mes={nombreMes} abierto={abierto} />
               {/* TOP ROW */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
@@ -2229,7 +2235,7 @@ export function BalancesPage() {
                     <div className="mb-6">
                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Total desembolsado</span>
                       <h2 className="text-2xl font-black text-slate-800 mt-1">{fmt(egresosTotal)}</h2>
-                      <p className="text-xs text-slate-600 mt-1">Los pagos se agrupan por fecha de salida y pueden incluir roles de otros meses.</p>
+                      <p className="text-xs text-slate-600 mt-1">Cada cheque vinculado a una compra se cuenta una vez, en la fecha del abono.</p>
                     </div>
 
                     {/* Donut chart + legends list (Spaced out to match height of devengados card) */}

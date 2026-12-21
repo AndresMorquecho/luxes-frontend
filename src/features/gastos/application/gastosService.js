@@ -6,7 +6,15 @@ const getHeaders = () => {
   };
 };
 
-export const CATEGORIAS = ['oficina', 'mantenimiento', 'servicios', 'logistica', 'vehiculos', 'redes_y_programas', 'varios'];
+export const CATEGORIAS = ['oficina', 'mantenimiento', 'servicios', 'logistica', 'vehiculos', 'redes_y_programas', 'varios',
+  'Préstamos entregados', 'Pagos directos a proveedores', 'Devoluciones a clientes',
+  'Seguridad social', 'Devolución de cobros en exceso', 'Envíos de nómina reintegrados',
+];
+
+export const CATEGORIAS_INGRESO = [
+  'Otros', 'Recuperación de préstamos', 'Avances de tarjeta', 'Reintegros de nómina',
+  'Cobros en exceso', 'Reembolsos', 'Intereses', 'Saldo inicial',
+];
 
 export async function getMetodosPago(desde, hasta) {
   const params = new URLSearchParams();

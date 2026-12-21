@@ -6,6 +6,7 @@ import {
 import {
   createIngresoCaja, createTransferencia
 } from '../../../gastos/application/movimientosService';
+import { CATEGORIAS_INGRESO } from '../../../gastos/application/gastosService';
 import { toast } from '../../../../shared/ui/components/Toast.jsx';
 import { confirmDialog } from '../../../../shared/ui/components/ConfirmModal.jsx';
 import { DateRangePicker } from '../../../../shared/ui/components/DateRangePicker';
@@ -602,8 +603,11 @@ export const MetodosPagoPage = () => {
                       </div>
                       <div>
                         <label className="co-label">Categoría (Opcional)</label>
-                        <input className="co-input" value={ingresoForm.categoria} placeholder="Ej: Varios, Reembolso"
+                        <input className="co-input" list="categorias-ingreso-caja" value={ingresoForm.categoria} placeholder="Elige o escribe una categoría"
                           onChange={e => setIngresoForm(p => ({ ...p, categoria: e.target.value }))} />
+                        <datalist id="categorias-ingreso-caja">
+                          {CATEGORIAS_INGRESO.map(cat => <option key={cat} value={cat} />)}
+                        </datalist>
                       </div>
                     </div>
                     <div>

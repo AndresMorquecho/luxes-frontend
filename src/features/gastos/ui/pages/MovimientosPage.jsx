@@ -4,7 +4,7 @@ import { Pencil, Trash2, ArrowUpRight, X } from 'lucide-react';
 import { ModalPortal, deferClose } from '../../../../shared/ui/components/ModalPortal.jsx';
 import { confirmDialog } from '../../../../shared/ui/components/ConfirmModal.jsx';
 import { getMovimientos, updateIngresoCaja, deleteIngresoCaja, deleteTransferencia } from '../../application/movimientosService';
-import { getMetodosPago, saveGasto, deleteGasto, CATEGORIAS } from '../../application/gastosService';
+import { getMetodosPago, saveGasto, deleteGasto, CATEGORIAS, CATEGORIAS_INGRESO } from '../../application/gastosService';
 import { toast } from '../../../../shared/ui/components/Toast.jsx';
 import { DateRangePicker } from '../../../../shared/ui/components/DateRangePicker';
 
@@ -1188,11 +1188,15 @@ export const MovimientosPage = () => {
                     <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1 block">Categoría</label>
                     <input
                       type="text"
+                      list="categorias-ingreso-movimiento"
                       value={ingresoForm.categoria}
                       onChange={(e) => setIngresoForm(p => ({ ...p, categoria: e.target.value }))}
                       className="mv-input"
                       placeholder="Ej. Otros Ingresos"
                     />
+                    <datalist id="categorias-ingreso-movimiento">
+                      {CATEGORIAS_INGRESO.map(cat => <option key={cat} value={cat} />)}
+                    </datalist>
                   </div>
                   <div>
                     <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1 block">Fecha *</label>

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getDashboardSummary } from '../../../gastos/application/gastosService';
 import { dashboardRange, formatBalanceMoney as formatUSD } from '../../../gastos/application/balancePresentation';
+import { CashBreakdown } from '../../../gastos/ui/pages/CashBreakdown';
 import { PayrollTiming } from '../../../gastos/ui/pages/PayrollTiming';
 import { PersonInitialsAvatar } from '../../../../shared/ui/components/PersonInitialsAvatar.jsx';
 import { 
@@ -524,6 +525,10 @@ export default function DashboardPage() {
         <PayrollTiming nomina={summary.nomina} neto={summary.nomina?.neto}
           month={rango === 'mes' ? month : null} provisional={month === thisMonth}
           onDetail={() => navigate('/balances?mes=' + month + '&vista=gastos')} />
+      </div>
+
+      <div className="empty:hidden mb-6">
+        <CashBreakdown data={summary.movimientosCaja} compact />
       </div>
 
       {/* Row 2: Flujo de Caja (Line Chart), Distribución de Egresos (Donut Chart), Carga de Trabajo */}
