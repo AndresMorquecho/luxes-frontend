@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Eye, Trash2, X, FileText, AlertCircle, Clock, CheckCircle2, CreditCard, Calendar, Hash, Info, Pencil, Plus, Search, ChevronDown } from 'lucide-react';
+import { Eye, Trash2, LockKeyhole, X, FileText, AlertCircle, Clock, CheckCircle2, CreditCard, Calendar, Hash, Info, Pencil, Plus, Search, ChevronDown } from 'lucide-react';
 import { ModalPortal } from '../../../../shared/ui/components/ModalPortal.jsx';
 import { toast } from '../../../../shared/ui/components/Toast';
 import {
@@ -116,6 +116,15 @@ const SearchableProveedorSelect = ({ proveedores, value, onChange }) => {
     </div>
   );
 };
+
+function AbonoProtegido() {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600"
+      title="Este abono de cheque forma parte del historial de pagos y no se puede eliminar.">
+      <LockKeyhole size={14} aria-hidden="true" /> Protegido
+    </span>
+  );
+}
 
 export const CuentasPorPagarPage = () => {
   const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
@@ -340,13 +349,15 @@ export const CuentasPorPagarPage = () => {
 
     // 2. Abonos reales de dinero (incluyendo cheques que ya fueron cobrados)
     for (const ab of abonosList) {
-      const matchingCheque = chequesListApi.find(c => c.estado === 'PROCESADO' && (ab.referencia || '').includes(c.numeroCheque));
+      const matchingCheque = chequesListApi.find(c =>
+        c.estado === 'PROCESADO' && c.numeroCheque === ab.numeroCheque && Number(c.monto) === Number(ab.monto));
       items.push({
-        isCheque: !!matchingCheque,
+        isCheque: Boolean(ab.numeroCheque),
+        protegidoPorCheque: ab.protegidoPorCheque === true,
         isPendingCheque: false,
         id: ab.id,
         chequeId: matchingCheque?.id,
-        numeroCheque: matchingCheque?.numeroCheque,
+        numeroCheque: ab.numeroCheque,
         fecha: ab.fecha,
         monto: ab.monto,
         referencia: ab.referencia,
@@ -484,7 +495,7 @@ export const CuentasPorPagarPage = () => {
   };
 
   const handleConfirmDeleteAbono = async () => {
-    if (!confirmDeleteAbono || !verCuenta) return;
+    if (!confirmDeleteAbono || confirmDeleteAbono.protegidoPorCheque || !verCuenta) return;
     const abonoId = confirmDeleteAbono.id;
     const ordenId = verCuenta.ordenCompraId || verCuenta.ordenCompra?.id;
     setDeletingAbonoId(abonoId);
@@ -1166,7 +1177,7 @@ export const CuentasPorPagarPage = () => {
                                   </span>
                                 ) : ab.isCheque ? (
                                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                                    <CheckCircle2 size={12} className="text-emerald-600" /> CHEQUE COBRADO
+                                    <CheckCircle2 size={12} className="text-emerald-600" /> CHEQUE N° {ab.numeroCheque}
                                   </span>
                                 ) : (
                                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
@@ -1221,6 +1232,8 @@ export const CuentasPorPagarPage = () => {
                                           Eliminar
                                         </button>
                                       </>
+                                    ) : ab.protegidoPorCheque ? (
+                                      <AbonoProtegido />
                                     ) : isLastAbono ? (
                                       <button
                                         type="button"
@@ -1259,7 +1272,7 @@ export const CuentasPorPagarPage = () => {
                             <div className="flex justify-between">
                               <span className="text-slate-400">Tipo:</span>
                               <span className="font-bold text-slate-700">
-                                {ab.isPendingCheque ? 'Cheque Posfechado (Pendiente)' : ab.isCheque ? 'Cheque Cobrado' : 'Abono'}
+                                {ab.isPendingCheque ? 'Cheque Posfechado (Pendiente)' : ab.isCheque ? `Cheque N° ${ab.numeroCheque}` : 'Abono'}
                               </span>
                             </div>
                             {ab.isPendingCheque ? (
@@ -1299,6 +1312,8 @@ export const CuentasPorPagarPage = () => {
                                     <Trash2 size={13} /> Eliminar
                                   </button>
                                 </>
+                              ) : ab.protegidoPorCheque ? (
+                                <AbonoProtegido />
                               ) : isLastAbono && (
                                 <button
                                   type="button"
