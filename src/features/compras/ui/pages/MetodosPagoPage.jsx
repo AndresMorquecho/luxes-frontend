@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { agruparCuentas, cuentasActivas, saldoTotal } from '../../../../shared/utils/cuentas.js';
+import { saldoTotal } from '../../../../shared/utils/cuentas.js';
 import { ModalPortal, deferClose } from '../../../../shared/ui/components/ModalPortal.jsx';
 import {
   getMetodosPago, createMetodoPago, updateMetodoPago, deleteMetodoPago
@@ -145,15 +145,10 @@ export const MetodosPagoPage = () => {
     setIngresoFormOpen(true);
   };
 
-  const grupos = agruparCuentas(metodos);
-  const cuentas = cuentasActivas(grupos);
-  const filas = grupos.flatMap(g => g.metodos.map((metodo, i) => ({
-    metodo, filasSaldo: i === 0 ? g.metodos.length : 0,
-  })));
-
   const openNewTransferencia = () => {
-    const origin = cuentas[0]?.id || '';
-    const dest = cuentas[1]?.id || '';
+    const activeMethods = metodos.filter(m => m.activo);
+    const origin = activeMethods[0]?.id || '';
+    const dest = activeMethods[1]?.id || '';
     setTransferenciaForm({
       origenMetodoId: origin,
       destinoMetodoId: dest,
@@ -228,16 +223,17 @@ export const MetodosPagoPage = () => {
     }
   };
 
-  const totalEfectivo = saldoTotal(cuentas, 'EFECTIVO');
-  const totalBanco = saldoTotal(cuentas, 'BANCO');
+  const totalEfectivo = saldoTotal(metodos, 'EFECTIVO');
+  const totalBanco = saldoTotal(metodos, 'BANCO');
   const totalGeneral = totalEfectivo + totalBanco;
 
-  // Un canal desactivado aún puede tener movimientos de una cuenta activa.
-  const metodosDeCuentasActivas = grupos.filter(g => g.metodos.some(m => m.activo)).flatMap(g => g.metodos);
-  const ingresosPeriodo = metodosDeCuentasActivas
+  // Period Calculations (Active only)
+  const ingresosPeriodo = metodos
+    .filter(m => m.activo)
     .reduce((sum, m) => sum + (m.ingresosPeriod || 0), 0);
 
-  const egresosPeriodo = metodosDeCuentasActivas
+  const egresosPeriodo = metodos
+    .filter(m => m.activo)
     .reduce((sum, m) => sum + (m.egresosPeriod || 0), 0);
 
   const balancePeriodo = ingresosPeriodo - egresosPeriodo;
@@ -351,11 +347,6 @@ export const MetodosPagoPage = () => {
           <div className="co-loader-box"><div className="co-spinner" /></div>
         ) : (
           <>
-            {grupos.some(g => g.metodos.length > 1) && (
-              <p className="px-4 py-2 text-xs text-slate-600">
-                Corriente y Cheques del Pacífico comparten un saldo. Los ingresos y egresos del período se detallan por método.
-              </p>
-            )}
             <style>{`
               @media (min-width: 768px) {
                 .mp-desktop-table { display: block; }
@@ -392,7 +383,7 @@ export const MetodosPagoPage = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {filas.map(({ metodo: m, filasSaldo }) => {
+                  {metodos.map(m => {
                     const isEfectivo = m.tipo === 'EFECTIVO';
                     return (
                       <tr key={m.id} className="co-tr">
@@ -402,12 +393,7 @@ export const MetodosPagoPage = () => {
                             {m.tipo || 'EFECTIVO'}
                           </span>
                         </td>
-                        {filasSaldo > 0 && (
-                          <td rowSpan={filasSaldo} className="font-semibold text-slate-800 align-middle">
-                            {formatUSD(m.saldoActual)}
-                            {m.cuentaNombre && <span className="block text-xs font-medium text-blue-700">Saldo compartido</span>}
-                          </td>
-                        )}
+                        <td className="font-medium text-slate-800">{formatUSD(m.saldoActual)}</td>
                         <td className="text-emerald-600 font-semibold">
                           {m.ingresosPeriod > 0 ? `+${formatUSD(m.ingresosPeriod)}` : '—'}
                         </td>
@@ -431,7 +417,7 @@ export const MetodosPagoPage = () => {
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125" />
                               </svg>
                             </button>
-                            <button hidden={!!m.cuentaNombre} disabled={!!m.cuentaNombre} onClick={() => handleMetodoDelete(m.id)} className="co-action-btn co-action-red" title="Eliminar">
+                            <button onClick={() => handleMetodoDelete(m.id)} className="co-action-btn co-action-red" title="Eliminar">
                               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
                               </svg>
@@ -449,19 +435,10 @@ export const MetodosPagoPage = () => {
             </div>
 
             <div className="mp-mobile-cards">
-              {filas.map(({ metodo: m, filasSaldo }) => {
+              {metodos.map(m => {
                 const isEfectivo = m.tipo === 'EFECTIVO';
                 return (
                   <div key={m.id} className="mp-mobile-card">
-                    {m.cuentaNombre && filasSaldo > 0 && (
-                      <div className="border-b border-blue-100 pb-2 text-blue-800">
-                        <div className="text-xs font-medium">{m.cuentaNombre}</div>
-                        <div className="flex justify-between items-baseline">
-                          <span className="text-xs">Saldo compartido</span>
-                          <strong>{formatUSD(m.saldoActual)}</strong>
-                        </div>
-                      </div>
-                    )}
                     <div className="flex justify-between items-center">
                       <span className="font-bold text-slate-800 text-sm">{m.nombre}</span>
                       <span className={`co-badge-pill ${isEfectivo ? 'co-badge-pill-emerald' : 'co-badge-pill-blue'}`}>
@@ -470,13 +447,11 @@ export const MetodosPagoPage = () => {
                     </div>
 
                     <div className="grid grid-cols-2 gap-y-2 text-xs pt-1">
-                      {!m.cuentaNombre && (
-                        <div>
-                          <span className="text-[10px] text-slate-400 font-bold uppercase block">Saldo actual</span>
-                          <span className="font-semibold text-slate-800">{formatUSD(m.saldoActual)}</span>
-                        </div>
-                      )}
-                      <div className={m.cuentaNombre ? 'col-span-2' : ''}>
+                      <div>
+                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Saldo Actual</span>
+                        <span className="font-semibold text-slate-800">{formatUSD(m.saldoActual)}</span>
+                      </div>
+                      <div>
                         <span className="text-[10px] text-slate-400 font-bold uppercase block">Neto Periodo</span>
                         <span className="font-bold text-slate-700">{formatUSD(m.netoPeriod)}</span>
                       </div>
@@ -507,7 +482,7 @@ export const MetodosPagoPage = () => {
                             <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125" />
                           </svg>
                         </button>
-                        <button hidden={!!m.cuentaNombre} disabled={!!m.cuentaNombre} onClick={() => handleMetodoDelete(m.id)} className="co-action-btn co-action-red p-1.5" title="Eliminar">
+                        <button onClick={() => handleMetodoDelete(m.id)} className="co-action-btn co-action-red p-1.5" title="Eliminar">
                           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
                           </svg>
@@ -547,7 +522,7 @@ export const MetodosPagoPage = () => {
                     </div>
                     <div>
                       <label className="co-label">Tipo de Cuenta</label>
-                      <select className="co-input" value={metodoForm.tipo} disabled={!!editingMetodo?.cuentaNombre}
+                      <select className="co-input" value={metodoForm.tipo}
                         onChange={e => setMetodoForm(p => ({ ...p, tipo: e.target.value }))}>
                         <option value="EFECTIVO">EFECTIVO (Caja Principal, Caja Chica, etc.)</option>
                         <option value="BANCO">BANCO (Cuentas bancarias, Transferencia, etc.)</option>
@@ -686,7 +661,7 @@ export const MetodosPagoPage = () => {
                           }));
                         }} required>
                         <option value="" disabled>Seleccione cuenta de origen...</option>
-                        {cuentas.map(m => (
+                        {metodos.filter(m => m.activo).map(m => (
                           <option key={m.id} value={m.id}>{m.nombre} ({formatUSD(m.saldoActual)})</option>
                         ))}
                       </select>
@@ -696,7 +671,7 @@ export const MetodosPagoPage = () => {
                       <select className="co-input" value={transferenciaForm.destinoMetodoId}
                         onChange={e => setTransferenciaForm(p => ({ ...p, destinoMetodoId: e.target.value }))} required>
                         <option value="" disabled>Seleccione cuenta de destino...</option>
-                        {cuentas.map(m => (
+                        {metodos.filter(m => m.activo).map(m => (
                           <option key={m.id} value={m.id} disabled={m.id === transferenciaForm.origenMetodoId}>{m.nombre} ({formatUSD(m.saldoActual)})</option>
                         ))}
                       </select>

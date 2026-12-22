@@ -6,13 +6,12 @@ const getHeaders = () => {
   };
 };
 
-export async function getMovimientos({ desde, hasta, tipo, metodoPagoId, cuentaId } = {}) {
+export async function getMovimientos({ desde, hasta, tipo, metodoPagoId } = {}) {
   const params = new URLSearchParams();
   if (desde) params.append('desde', desde);
   if (hasta) params.append('hasta', hasta);
   if (tipo && tipo !== 'todos') params.append('tipo', tipo);
   if (metodoPagoId) params.append('metodoPagoId', metodoPagoId);
-  if (cuentaId) params.append('cuentaId', cuentaId);
 
   const url = `/api/gastos/movimientos${params.toString() ? '?' + params.toString() : ''}`;
   const res = await fetch(url, { headers: getHeaders() });
