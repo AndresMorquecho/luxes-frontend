@@ -1,5 +1,6 @@
 // src/features/proyectos/ui/pages/ProyectoDetallePage.jsx
 
+import { saldoParaPago } from '../../../../shared/utils/cuentas.js';
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import {
@@ -1103,7 +1104,7 @@ const GastosComprasTab = React.memo(function GastosComprasTab({ proyecto, isAdmi
                       <option value="">Seleccione una cuenta...</option>
                       {metodosPago.map(m => (
                         <option key={m.id} value={m.id}>
-                          {m.nombre} ({formatUSD(m.saldoActual || 0)})
+                          {m.nombre} ({saldoParaPago(m, formatUSD)})
                         </option>
                       ))}
                     </select>

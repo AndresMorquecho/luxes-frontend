@@ -1,3 +1,4 @@
+import { saldoParaPago } from '../../../../shared/utils/cuentas.js';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Calendar,
@@ -752,10 +753,10 @@ export function GastosFijosTab({ isAdmin = true, onPaymentSuccess }) {
                   >
                     <option value="">Seleccionar método de pago...</option>
                     {metodosPago.map((m) => {
-                      const saldo = Number(m.saldoActual ?? m.saldo ?? 0);
+                      const saldo = saldoParaPago(m, valor => '$' + valor.toFixed(2));
                       return (
                         <option key={m.id} value={m.id}>
-                          {m.nombre} (${saldo.toFixed(2)})
+                          {m.nombre} ({saldo})
                         </option>
                       );
                     })}

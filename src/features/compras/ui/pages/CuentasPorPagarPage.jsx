@@ -1,3 +1,4 @@
+import { saldoParaPago } from '../../../../shared/utils/cuentas.js';
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Eye, Trash2, LockKeyhole, X, FileText, AlertCircle, Clock, CheckCircle2, CreditCard, Calendar, Hash, Info, Pencil, Plus, Search, ChevronDown } from 'lucide-react';
@@ -928,7 +929,7 @@ export const CuentasPorPagarPage = () => {
                     <option value="">Seleccionar método…</option>
                     {metodos.filter(m => m.activo).map(m => (
                       <option key={m.id} value={m.id}>
-                        {m.nombre} ({fmt(m.saldoActual || 0)})
+                        {m.nombre} ({saldoParaPago(m, fmt)})
                       </option>
                     ))}
                   </select>

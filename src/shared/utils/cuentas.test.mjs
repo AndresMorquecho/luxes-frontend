@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { saldoTotal, detalleCierreVacio } from './cuentas.js';
+import { saldoTotal, detalleCierreVacio, saldoParaPago, muestraDisponible } from './cuentas.js';
 import { getMetodosPago } from '../../features/compras/application/comprasService.js';
 import { getMetodosPago as getMetodosGastos } from '../../features/gastos/application/gastosService.js';
 import { getMovimientos } from '../../features/gastos/application/movimientosService.js';
@@ -22,6 +22,21 @@ test('desactivar un método no cambia el saldo del otro ni elimina su columna de
   const metodos = [corriente, { ...cheques, activo: false }];
   assert.equal(saldoTotal(metodos, 'BANCO'), 89.82);
   assert.deepEqual(detalleCierreVacio(metodos).map(m => m.nombre), ['Corriente', 'Cheques']);
+});
+
+test('Cheques del Pacífico distingue disponible y saldo sin alterar las cuentas ni los totales', () => {
+  const metodo = Object.freeze({ ...cheques, id: 'a83fe165-e265-4814-9e30-32e6fe6e0cd1', saldoActual: -56 });
+  const formato = valor => '$' + valor.toFixed(2).replace('.', ',');
+  assert.equal(muestraDisponible(metodo), true);
+  assert.equal(saldoParaPago(metodo, formato), '$0,00 disponible');
+  assert.equal(saldoParaPago({ ...metodo, nombre: 'Otra etiqueta' }, formato), '$0,00 disponible');
+  assert.equal(saldoParaPago({ ...metodo, saldoActual: 20.75 }, formato), '$20,75');
+  assert.equal(saldoParaPago({ ...metodo, saldoActual: 0 }, formato), '$0,00');
+  assert.equal(saldoParaPago(cheques, formato), '$-39,82');
+  assert.equal(saldoParaPago({ ...corriente, saldoActual: -56 }, formato), '$-56,00');
+  assert.equal(saldoParaPago({ saldo: 3 }, formato), '$3,00');
+  assert.equal(saldoTotal([metodo, { ...corriente, saldoActual: 1435.25 }, { ...ahorros, saldoActual: 409.84 }], 'BANCO'), 1789.09);
+  assert.equal(metodo.saldoActual, -56);
 });
 
 test('compras, gastos y movimientos consultan los métodos individuales', async t => {

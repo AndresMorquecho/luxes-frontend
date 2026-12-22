@@ -1,3 +1,4 @@
+import { saldoParaPago } from '../../../../shared/utils/cuentas.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Car, Wrench, ClipboardCheck, Clock, User, Gauge, CheckSquare, Plus, AlertCircle, Sparkles, Camera, Image as ImageIcon, X, Loader2, Fuel, Flag } from 'lucide-react';
@@ -637,7 +638,7 @@ export const GastosCarrosTab = () => {
                         <select name="metodoPagoId" value={mantForm.metodoPagoId} onChange={handleMantChange} required className="input-field bg-white">
                           <option value="">Seleccione método...</option>
                           {metodosPago.filter(m => m.activo).map(m => (
-                            <option key={m.id} value={m.id}>{m.nombre} ({fmt(m.saldoActual)})</option>
+                            <option key={m.id} value={m.id}>{m.nombre} ({saldoParaPago(m, fmt)})</option>
                           ))}
                         </select>
                       </div>

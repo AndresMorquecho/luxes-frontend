@@ -1,3 +1,4 @@
+import { saldoParaPago } from '../../../../shared/utils/cuentas.js';
 import { visibleInPayroll } from '../../../../shared/utils/employeeArchive.js';
 import React, { useEffect, useMemo, useState, useContext, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -581,7 +582,7 @@ const PayModal = ({ emp, monto, maxMonto, restante, quincenaLabel, isCross, nomi
                         ) : (
                           metodosPago.map((mp) => (
                             <option key={mp.id} value={mp.id}>
-                              {mp.nombre} ({formatUSD(mp.saldoActual)})
+                              {mp.nombre} ({saldoParaPago(mp, formatUSD)})
                             </option>
                           ))
                         )}
@@ -751,7 +752,7 @@ const PayModal = ({ emp, monto, maxMonto, restante, quincenaLabel, isCross, nomi
                         >
                           {metodosPago.map((mp) => (
                             <option key={mp.id} value={mp.id}>
-                              {mp.nombre} (Saldo: {formatUSD(mp.saldoActual)})
+                              {mp.nombre} ({saldoParaPago(mp, formatUSD)})
                             </option>
                           ))}
                         </select>

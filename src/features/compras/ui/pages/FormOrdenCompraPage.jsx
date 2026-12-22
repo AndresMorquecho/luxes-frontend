@@ -1,3 +1,4 @@
+import { saldoParaPago } from '../../../../shared/utils/cuentas.js';
 import React, { useEffect, useState, useCallback, useRef, useMemo } from 'react';
 import { useNavigate, useParams, Link, useSearchParams } from 'react-router-dom';
 import { getOrdenById, createOrden, updateOrden, editarOrden, getMetodosPago, getOrdenDetalles } from '../../application/comprasService';
@@ -957,7 +958,7 @@ export const FormOrdenCompraPage = () => {
                           </option>
                           {metodosPago.filter((m) => m.activo).map((m) => (
                             <option key={m.id} value={m.id}>
-                              {m.nombre} — Saldo: {fmtMoney(m.saldoActual || 0)}
+                              {m.nombre} — {saldoParaPago(m, fmtMoney)}
                             </option>
                           ))}
                         </select>

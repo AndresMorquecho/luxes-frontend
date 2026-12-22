@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { saldoTotal } from '../../../../shared/utils/cuentas.js';
+import { saldoTotal, saldoParaPago, muestraDisponible } from '../../../../shared/utils/cuentas.js';
 import { ModalPortal, deferClose } from '../../../../shared/ui/components/ModalPortal.jsx';
 import {
   getMetodosPago, createMetodoPago, updateMetodoPago, deleteMetodoPago
@@ -39,6 +39,20 @@ const getTodayStr = () => {
   const day = String(now.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 };
+
+function SaldoCuenta({ metodo }) {
+  if (!muestraDisponible(metodo)) return formatUSD(metodo.saldoActual);
+  return (
+    <details className="text-slate-800">
+      <summary className="cursor-pointer whitespace-nowrap font-semibold" title="Ver saldo contable">
+        {saldoParaPago(metodo, formatUSD)}
+      </summary>
+      <div className="mt-1 text-xs font-medium text-slate-600">
+        Saldo contable {formatUSD(metodo.saldoActual)}
+      </div>
+    </details>
+  );
+}
 
 export const MetodosPagoPage = () => {
   const [metodos, setMetodos] = useState([]);
@@ -284,7 +298,7 @@ export const MetodosPagoPage = () => {
             </svg>
           </div>
           <div>
-            <div className="co-kpi-label">Total Banco</div>
+            <div className="co-kpi-label">Total Banco (contable)</div>
             <div className="co-kpi-value text-blue-600" style={{ fontSize: '1.5rem', fontWeight: 800 }}>{formatUSD(totalBanco)}</div>
           </div>
         </div>
@@ -297,7 +311,7 @@ export const MetodosPagoPage = () => {
             </svg>
           </div>
           <div>
-            <div className="co-kpi-label">Total General</div>
+            <div className="co-kpi-label">Total General (contable)</div>
             <div className="co-kpi-value text-slate-800" style={{ fontSize: '1.5rem', fontWeight: 800 }}>{formatUSD(totalGeneral)}</div>
           </div>
         </div>
@@ -374,7 +388,7 @@ export const MetodosPagoPage = () => {
                   <tr>
                     <th>Nombre</th>
                     <th>Tipo</th>
-                    <th>Saldo Actual</th>
+                    <th>Saldo</th>
                     <th className="text-emerald-600">Ingresos (P)</th>
                     <th className="text-red-500">Egresos (P)</th>
                     <th>Neto (P)</th>
@@ -393,7 +407,7 @@ export const MetodosPagoPage = () => {
                             {m.tipo || 'EFECTIVO'}
                           </span>
                         </td>
-                        <td className="font-medium text-slate-800">{formatUSD(m.saldoActual)}</td>
+                        <td className="font-medium text-slate-800"><SaldoCuenta metodo={m} /></td>
                         <td className="text-emerald-600 font-semibold">
                           {m.ingresosPeriod > 0 ? `+${formatUSD(m.ingresosPeriod)}` : '—'}
                         </td>
@@ -448,8 +462,8 @@ export const MetodosPagoPage = () => {
 
                     <div className="grid grid-cols-2 gap-y-2 text-xs pt-1">
                       <div>
-                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Saldo Actual</span>
-                        <span className="font-semibold text-slate-800">{formatUSD(m.saldoActual)}</span>
+                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Saldo</span>
+                        <div className="font-semibold text-slate-800"><SaldoCuenta metodo={m} /></div>
                       </div>
                       <div>
                         <span className="text-[10px] text-slate-400 font-bold uppercase block">Neto Periodo</span>
@@ -580,7 +594,7 @@ export const MetodosPagoPage = () => {
                         onChange={e => setIngresoForm(p => ({ ...p, metodoPagoId: e.target.value }))} required>
                         <option value="" disabled>Seleccione cuenta...</option>
                         {metodos.filter(m => m.activo).map(m => (
-                          <option key={m.id} value={m.id}>{m.nombre} ({formatUSD(m.saldoActual)})</option>
+                          <option key={m.id} value={m.id}>{m.nombre} ({saldoParaPago(m, formatUSD)})</option>
                         ))}
                       </select>
                     </div>
@@ -662,7 +676,7 @@ export const MetodosPagoPage = () => {
                         }} required>
                         <option value="" disabled>Seleccione cuenta de origen...</option>
                         {metodos.filter(m => m.activo).map(m => (
-                          <option key={m.id} value={m.id}>{m.nombre} ({formatUSD(m.saldoActual)})</option>
+                          <option key={m.id} value={m.id}>{m.nombre} ({saldoParaPago(m, formatUSD)})</option>
                         ))}
                       </select>
                     </div>
@@ -672,7 +686,7 @@ export const MetodosPagoPage = () => {
                         onChange={e => setTransferenciaForm(p => ({ ...p, destinoMetodoId: e.target.value }))} required>
                         <option value="" disabled>Seleccione cuenta de destino...</option>
                         {metodos.filter(m => m.activo).map(m => (
-                          <option key={m.id} value={m.id} disabled={m.id === transferenciaForm.origenMetodoId}>{m.nombre} ({formatUSD(m.saldoActual)})</option>
+                          <option key={m.id} value={m.id} disabled={m.id === transferenciaForm.origenMetodoId}>{m.nombre} ({saldoParaPago(m, formatUSD)})</option>
                         ))}
                       </select>
                     </div>
