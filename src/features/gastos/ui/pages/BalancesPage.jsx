@@ -2581,11 +2581,12 @@ export function BalancesPage() {
             const item = (label === selectedHeaderMonth ? data : payableReport.data)?.cuentasPorPagar?.[label];
             const comprometido = item?.total ?? 0;
             const egresado = item?.pagado ?? 0;
-            return { label, comprometido, egresado, pendiente: item?.pendiente ?? 0,
+            return { label, comprometido, egresado, pendiente: item?.pendiente ?? 0, redondeo: item?.redondeo ?? 0,
               cumplimiento: comprometido ? Math.round(egresado / comprometido * 100) : 0 };
           });
           const { comprometido: compTotal, egresado: egrTotal, pendiente: pagarTotal, cumplimiento: avgCumplimiento } = breakdownList[monthIndex];
           const compras = data?.comprasDetalle;
+          const hayRedondeo = breakdownList.some(b => b.redondeo > 0);
 
           return (
             <div className="bg-white p-6 rounded-3xl border border-slate-150 shadow-sm space-y-8 animate-fadeIn">
@@ -2724,6 +2725,17 @@ export function BalancesPage() {
                       ))}
                     </tr>
 
+                    {hayRedondeo && (
+                      <tr className="text-slate-600">
+                        <th scope="row" className="py-3 px-4 text-left font-bold text-[10px] uppercase tracking-wider">
+                          Redondeo de órdenes pagadas
+                        </th>
+                        {breakdownList.map(b => (
+                          <td key={b.label} className="py-3 px-2 font-semibold">{b.redondeo > 0 ? fmt(b.redondeo) : '—'}</td>
+                        ))}
+                      </tr>
+                    )}
+
                     <tr className="hover:bg-slate-50/50 transition-colors">
                       <td className="py-3.5 px-4 text-left font-extrabold text-[10px] uppercase tracking-wider text-slate-500 flex items-center gap-2">
                         <div className="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0" />
@@ -2747,6 +2759,11 @@ export function BalancesPage() {
                 </table>
               </div>
 
+              {hayRedondeo && (
+                <p className="text-xs text-slate-600">
+                  El redondeo reduce el saldo pendiente sin cambiar los abonos ni las salidas de caja.
+                </p>
+              )}
               {/* Bottom footer disclaimer */}
               <div className="flex items-center justify-center gap-1.5 text-[9px] font-bold text-slate-400 uppercase tracking-widest">
                 <span>ⓘ</span>
